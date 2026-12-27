@@ -27,6 +27,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Set<UUID> creditors = new HashSet<>();
 
     @Override public void onEnable() {
+        if (!getDataFolder().exists()) getDataFolder().mkdirs();
         if (!new File(getDataFolder(), "config.yml").exists()) {
             getConfig().set("tax.rate", 0.0);
             saveConfig();
@@ -34,7 +35,6 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             reloadConfig();
         }
         dataFile = new File(getDataFolder(), "registry.yml");
-        if (!getDataFolder().exists()) getDataFolder().mkdirs();
         data = YamlConfiguration.loadConfiguration(dataFile);
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
