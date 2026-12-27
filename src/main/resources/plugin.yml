@@ -10,10 +10,10 @@ commands:
     usage: /kreditor <player>
   credit:
     description: Offer a diamond loan
-    usage: /credit <player> <diamonds> <percent> <days>
+    usage: /credit <player> <diamonds> <percent> <interval> <term>
   ipotec:
     description: Offer a diamond mortgage
-    usage: /ipotec <player> <diamonds> <percent> <days>
+    usage: /ipotec <player> <diamonds> <percent> <interval> <term>
   принять:
     description: Accept a loan or mortgage offer
   отклонить:
