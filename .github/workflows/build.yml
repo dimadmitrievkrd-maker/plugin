@@ -8,20 +8,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Extract project
-        run: |
-          test -f PrisonEconomy-source.zip
-          unzip -o PrisonEconomy-source.zip
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Compile Paper plugin
-        working-directory: PrisonEconomy
+      - name: Build
         run: mvn -B -DskipTests package
       - uses: actions/upload-artifact@v4
         with:
           name: PrisonEconomy-Paper-1.21.11
-          path: PrisonEconomy/target/PrisonEconomy-*.jar
+          path: target/PrisonEconomy-*.jar
           if-no-files-found: error
