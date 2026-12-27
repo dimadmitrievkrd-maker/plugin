@@ -3,30 +3,25 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-permissions:
-  contents: read
-  actions: write
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Restore source archive
+      - uses: actions/checkout@v4
+      - name: Extract project
         run: |
-          base64 -d source/prisoneconomy.tar.gz.b64 > /tmp/prisoneconomy.tar.gz
-          tar -xzf /tmp/prisoneconomy.tar.gz
-      - name: Set up Java 21
-        uses: actions/setup-java@v4
+          test -f PrisonEconomy-source.zip
+          unzip -o PrisonEconomy-source.zip
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build plugin
+      - name: Compile Paper plugin
+        working-directory: PrisonEconomy
         run: mvn -B -DskipTests package
-      - name: Upload plugin JAR
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: PrisonEconomy-Paper-1.21.11
-          path: target/PrisonEconomy-*.jar
+          path: PrisonEconomy/target/PrisonEconomy-*.jar
           if-no-files-found: error
