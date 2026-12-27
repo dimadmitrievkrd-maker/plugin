@@ -27,7 +27,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Set<UUID> creditors = new HashSet<>();
 
     @Override public void onEnable() {
-        saveDefaultConfig();
+        if (!new File(getDataFolder(), "config.yml").exists()) {
+            getConfig().set("tax.rate", 0.0);
+            saveConfig();
+        } else {
+            reloadConfig();
+        }
         dataFile = new File(getDataFolder(), "registry.yml");
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
         data = YamlConfiguration.loadConfiguration(dataFile);
