@@ -118,7 +118,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             pendingOffer.put(borrower.getUniqueId(),UUID.fromString(id)); saveData();
             msg(lender,"Предложение отправлено. Алмазы спишутся только после принятия.");
             msg(borrower,"Предложен "+(type.equals("credit")?"кредит":"ипотека")+": "+amount+" алм., "+rate+"% каждые "+formatInterval(interval)+", срок "+a[4]+". /принять или /отклонить");
-        }catch(NumberFormatException ex){msg(lender,"Проверь сумму, процент и срок.");}
+        }catch(Exception ex){msg(lender,"Неверные данные. Пример: /credit Steve 10 2% 1h 7d");}
     }
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
