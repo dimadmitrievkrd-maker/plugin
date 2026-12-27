@@ -72,34 +72,52 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private String loanPath(String id) { return "loans."+id; }
     private String playerName(UUID id) { OfflinePlayer p=Bukkit.getOfflinePlayer(id); return p.getName()==null?id.toString():p.getName(); }
     private double owed(String id) {
-        double principal=data.getDouble(loanPath(id)+".amount");
-        double rate=data.getDouble(loanPath(id)+".percent");
-        double paid=data.getDouble(loanPath(id)+".paid");
-        return Math.max(0, Math.ceil(principal*(1+rate/100.0)-paid));
+        String path=loanPath(id);
+        double principal=data.getDouble(path+".amount"), rate=data.getDouble(path+".percent"), paid=data.getDouble(path+".paid");
+        long accepted=data.getLong(path+".accepted"), interval=Math.max(1L,data.getLong(path+".intervalMillis",86400000L));
+        long periods=accepted<=0?0:Math.max(0,(System.currentTimeMillis()-accepted)/interval);
+        return Math.max(0,Math.ceil(principal*Math.pow(1.0+rate/100.0,periods)-paid));
+    }
+    private long parseDuration(String value) {
+        String v=value.toLowerCase(Locale.ROOT).trim();
+        if(v.length()<2) throw new IllegalArgumentException();
+        long n=Long.parseLong(v.substring(0,v.length()-1));
+        if(n<1) throw new IllegalArgumentException();
+        return switch(v.charAt(v.length()-1)) {
+            case 'h' -> Math.multiplyExact(n,3600000L);
+            case 'd' -> Math.multiplyExact(n,86400000L);
+            default -> throw new IllegalArgumentException();
+        };
+    }
+    private String formatInterval(long millis) {
+        return millis%86400000L==0?(millis/86400000L)+"d":(millis/3600000L)+"h";
     }
     private String status(String id) {
         if(data.getBoolean(loanPath(id)+".closed"))return "ПОГАШЕН";
+        if(data.getLong(loanPath(id)+".accepted")<=0)return "ОЖИДАЕТ ПРИНЯТИЯ";
         return System.currentTimeMillis()>data.getLong(loanPath(id)+".due")?"ПРОСРОЧЕН":"АКТИВЕН";
     }
     private void offer(Player lender, String[] a, String type) {
-        if(a.length!=4){msg(lender,"Использование: /"+(type.equals("credit")?"credit":"ipotec")+" <игрок> <алмазы> <процент> <дни>");return;}
+        if(a.length!=5){msg(lender,"Использование: /"+(type.equals("credit")?"credit":"ipotec")+" <игрок> <алмазы> <процент> <интервал> <срок> (пример: 2% 1h 7d)");return;}
         if(!admin(lender)&&!creditors.contains(lender.getUniqueId())){msg(lender,"У тебя нет прав кредитора.");return;}
         Player borrower=Bukkit.getPlayerExact(a[0]);
         if(borrower==null){msg(lender,"Игрок должен быть онлайн.");return;}
         try{
-            int amount=Integer.parseInt(a[1]); double rate=Double.parseDouble(a[2]); int days=Integer.parseInt(a[3]);
-            if(amount<1||rate<0||rate>10000||days<1||days>3650)throw new NumberFormatException();
+            int amount=Integer.parseInt(a[1]);
+            String rateText=a[2].endsWith("%")?a[2].substring(0,a[2].length()-1):a[2];
+            double rate=Double.parseDouble(rateText);
+            long interval=parseDuration(a[3]), term=parseDuration(a[4]);
+            if(amount<1||rate<0||rate>10000||term<86400000L||term>3650L*86400000L)throw new NumberFormatException();
             if(diamonds(lender)<amount){msg(lender,"Недостаточно алмазов в инвентаре.");return;}
-            String id=UUID.randomUUID().toString();
-            String path=loanPath(id);
-            data.set(path+".lender",lender.getUniqueId().toString());
-            data.set(path+".borrower",borrower.getUniqueId().toString());
-            data.set(path+".amount",amount); data.set(path+".percent",rate);
-            data.set(path+".paid",0); data.set(path+".due",System.currentTimeMillis()+days*86400000L);
-            data.set(path+".days",days); data.set(path+".type",type); data.set(path+".closed",false);
+            String id=UUID.randomUUID().toString(), path=loanPath(id);
+            data.set(path+".lender",lender.getUniqueId().toString()); data.set(path+".borrower",borrower.getUniqueId().toString());
+            data.set(path+".amount",amount); data.set(path+".percent",rate); data.set(path+".intervalMillis",interval);
+            data.set(path+".intervalLabel",formatInterval(interval)); data.set(path+".paid",0); data.set(path+".due",0L);
+            data.set(path+".termMillis",term); data.set(path+".termLabel",a[4]); data.set(path+".type",type);
+            data.set(path+".closed",false); data.set(path+".accepted",0L);
             pendingOffer.put(borrower.getUniqueId(),UUID.fromString(id)); saveData();
             msg(lender,"Предложение отправлено. Алмазы спишутся только после принятия.");
-            msg(borrower,"Предложен "+(type.equals("credit")?"кредит":"ипотека")+": "+amount+" алм., "+rate+"%, срок "+days+" дн. /принять или /отклонить");
+            msg(borrower,"Предложен "+(type.equals("credit")?"кредит":"ипотека")+": "+amount+" алм., "+rate+"% каждые "+formatInterval(interval)+", срок "+a[4]+". /принять или /отклонить");
         }catch(NumberFormatException ex){msg(lender,"Проверь сумму, процент и срок.");}
     }
 
@@ -129,8 +147,10 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(lender==null){msg(p,"Кредитор должен быть онлайн.");return true;}
             int amount=data.getInt(path+".amount");
             if(!takeDiamonds(lender,amount)){msg(p,"У кредитора недостаточно алмазов. Сделка отменена.");data.set(path,null);pendingOffer.remove(p.getUniqueId());saveData();return true;}
-            giveDiamonds(p,amount); data.set(path+".accepted",System.currentTimeMillis());data.set(path+".borrower-location",locString(p.getLocation()));pendingOffer.remove(p.getUniqueId());saveData();
-            msg(p,"Получено "+amount+" алмазов. Долг с процентом: "+(long)owed(id.toString())+" алм.");msg(lender,"Игрок принял договор.");return true;
+            long now=System.currentTimeMillis();
+            giveDiamonds(p,amount); data.set(path+".accepted",now); data.set(path+".due",now+data.getLong(path+".termMillis"));
+            data.set(path+".borrower-location",locString(p.getLocation())); pendingOffer.remove(p.getUniqueId()); saveData();
+            msg(p,"Получено "+amount+" алмазов. Ставка "+data.getDouble(path+".percent")+"% каждые "+data.getString(path+".intervalLabel")+". Срок до "+new Date(data.getLong(path+".due"))+".");msg(lender,"Игрок принял договор.");return true;
         }
         if(cmd.equals("отклонить")){if(s instanceof Player p){UUID id=pendingOffer.remove(p.getUniqueId());if(id!=null){data.set(loanPath(id.toString()),null);saveData();msg(p,"Предложение отклонено.");}}return true;}
         if(cmd.equals("погасить")){
@@ -164,7 +184,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         ConfigurationSection loans=data.getConfigurationSection("loans");
         if(loans!=null)for(String id:loans.getKeys(false)){
             String path=loanPath(id);UUID lender=UUID.fromString(data.getString(path+".lender"));UUID borrower=UUID.fromString(data.getString(path+".borrower"));
-            String entry="ДОГОВОР "+data.getString(path+".type")+"\nКредитор: "+playerName(lender)+"\nДолжник: "+playerName(borrower)+"\nВыдано: "+data.getInt(path+".amount")+" алм.\nСтавка: "+data.getDouble(path+".percent")+"%\nК возврату: "+(long)owed(id)+" алм.\nСрок: "+new Date(data.getLong(path+".due"))+"\nСтатус: "+status(id)+"\n\n";
+            String entry="ДОГОВОР "+data.getString(path+".type")+"\nКредитор: "+playerName(lender)+"\nДолжник: "+playerName(borrower)+"\nВыдано: "+data.getInt(path+".amount")+" алм.\nСтавка: "+data.getDouble(path+".percent")+"% каждые "+data.getString(path+".intervalLabel","1d")+"\nНачислено периодов: "+(data.getLong(path+".accepted")<=0?0:Math.max(0,(System.currentTimeMillis()-data.getLong(path+".accepted"))/Math.max(1,data.getLong(path+".intervalMillis",86400000L))))+"\nК возврату сейчас: "+(long)owed(id)+" алм.\nСрок: "+(data.getLong(path+".due")<=0?"после принятия":new Date(data.getLong(path+".due")))+"\nСтатус: "+status(id)+"\n\n";
             if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();}page.append(entry);
         }
         pages.add(page.toString());
