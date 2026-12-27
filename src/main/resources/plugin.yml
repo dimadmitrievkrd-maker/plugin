@@ -1,0 +1,60 @@
+name: PrisonEconomy
+version: 0.1.0
+main: ru.prisoneconomy.PrisonEconomy
+api-version: '1.21'
+author: Server Admin
+description: Prison, contracts, land and business registry
+commands:
+  kreditor:
+    description: Grant or revoke creditor role
+    usage: /kreditor <player>
+  credit:
+    description: Offer a diamond loan
+    usage: /credit <player> <diamonds> <percent> <days>
+  ipotec:
+    description: Offer a diamond mortgage
+    usage: /ipotec <player> <diamonds> <percent> <days>
+  принять:
+    description: Accept a loan or mortgage offer
+  отклонить:
+    description: Reject a loan or mortgage offer
+  погасить:
+    description: Repay a diamond debt
+    usage: /погасить <diamonds>
+  гдедолжник:
+    description: List overdue debtors and their last known coordinates
+  реестркнига:
+    description: Get the full registry book
+  taxrate:
+    description: Set the periodic tax rate
+    usage: /taxrate <percent>
+  tax:
+    description: Show tax status
+  paytax:
+    description: Pay tax in diamonds
+    usage: /paytax <diamonds>
+  jail:
+    description: Jail a player
+    usage: /jail <player>
+  unjail:
+    description: Release a jailed player
+    usage: /unjail <player>
+  палка:
+    description: Get land registry inspector stick
+  pos1:
+    description: Set first land corner
+  pos2:
+    description: Set second land corner
+  create:
+    description: Register selected land
+    usage: /create <name> <house|city>
+  diamondlist:
+    description: Scan loaded containers for diamonds
+  ipoooreg:
+    description: Register a business
+    usage: /ipoooreg <ИП|ООО> <name> <player>
+permissions:
+  prisoneconomy.admin:
+    default: op
+  prisoneconomy.creditor:
+    default: false
