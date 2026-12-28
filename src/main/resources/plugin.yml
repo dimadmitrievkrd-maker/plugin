@@ -1,4 +1,5 @@
 name: PrisonEconomy
+softdepend: [PacketEvents]
 version: 0.1.0
 main: ru.prisoneconomy.PrisonEconomy
 api-version: '1.21'
@@ -98,3 +99,7 @@ permissions:
     default: op
   prisoneconomy.creditor:
     default: false
+
+  bot:
+    description: Create or remove fake player NPCs
+    usage: /bot <create <name>|remove <name>|list>
