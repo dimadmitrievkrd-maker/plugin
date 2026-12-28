@@ -55,6 +55,9 @@ commands:
   create:
     description: Register selected land or admin shop subregion
     usage: /create <id> [region|city] [владелец] [название] or /create shop <id>
+  shopdel:
+    description: Remove a registered shop from the registry
+    usage: /shopdel <магазин>
   shopadd:
     description: Rent an admin-created shop to a player for a duration and diamond fee
     usage: /shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]
