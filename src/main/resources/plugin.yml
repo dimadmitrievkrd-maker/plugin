@@ -126,6 +126,8 @@ commands:
     usage: /declinedeal <id>
   житель:
     description: Create a stationary custom trading villager
+  казна:
+    description: Give the server's persistent villager diamond treasury barrel
   трейд:
     description: Open a player trade
     aliases: [trade]
