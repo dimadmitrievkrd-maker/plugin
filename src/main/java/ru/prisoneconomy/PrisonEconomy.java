@@ -1280,8 +1280,18 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private void loadFakeBots() {
         fakeBots.clear();
         ConfigurationSection section=data.getConfigurationSection("bots");
-        if(section==null)return;
-        for(String key:section.getKeys(false)) createFakeBot(key);
+        if(section==null || section.getKeys(false).isEmpty()) return;
+        if(!Bukkit.getPluginManager().isPluginEnabled("PacketEvents")) {
+            getLogger().warning("Saved fake bots were found, but PacketEvents is not enabled. Fake bots are skipped; the rest of PrisonEconomy will continue loading.");
+            return;
+        }
+        for(String key:section.getKeys(false)) {
+            try {
+                createFakeBot(key);
+            } catch(Throwable ex) {
+                getLogger().warning("Could not load fake bot '"+key+"': "+ex.getClass().getSimpleName()+": "+ex.getMessage());
+            }
+        }
     }
     private void createFakeBot(String key) {
         String path="bots."+key;
