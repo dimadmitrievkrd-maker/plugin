@@ -316,15 +316,23 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
         if(cmd.equals("shopadd")) {
             if(!admin(s)) return deny(s);
-            if(a.length!=2)return usage(s,"/shopadd <магазин> <ник>");
+            if(a.length!=3)return usage(s,"/shopadd <магазин> <ник> <время: 1h|7d>");
             String path="shops."+a[0];
             if(!data.contains(path)){msg(s,"Магазин не найден.");return true;}
             OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);
             if(target.getName()==null){msg(s,"Игрок не найден.");return true;}
+            long duration;
+            try { duration=parseDuration(a[2]); if(duration<3600000L || duration>3650L*86400000L) throw new IllegalArgumentException(); }
+            catch(Exception ex) { msg(s,"Неверное время. Примеры: 1h, 12h, 7d, 30d. Минимум 1 час, максимум 10 лет."); return true; }
+            UUID uuid=target.getUniqueId();
             List<String> access=data.getStringList(path+".access");
-            if(!access.contains(target.getUniqueId().toString()))access.add(target.getUniqueId().toString());
-            data.set(path+".access",access);saveData();msg(s,"Игрок "+target.getName()+" получил доступ к магазину "+a[0]+".");
-            if(target.isOnline())msg(target.getPlayer(),"Тебе выдан доступ к магазину "+a[0]+".");
+            if(!access.contains(uuid.toString()))access.add(uuid.toString());
+            long expires=System.currentTimeMillis()+duration;
+            data.set(path+".access",access);
+            data.set(path+".accessExpiry."+uuid,expires);
+            saveData();
+            msg(s,"Игрок "+target.getName()+" получил доступ к магазину "+a[0]+" на "+a[2]+".");
+            if(target.isOnline())msg(target.getPlayer(),"Тебе выдан доступ к магазину "+a[0]+" на "+a[2]+".");
             return true;
         }
         if(cmd.equals("create")) {
@@ -1316,10 +1324,27 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         ConfigurationSection sec=data.getConfigurationSection("shops");if(sec==null)return null;
         for(String id:sec.getKeys(false)){Location[] b=shopRegion(id);if(b!=null&&inside(at,b))return id;}return null;
     }
+    private boolean hasShopAccess(String shop, UUID playerId) {
+        String base="shops."+shop;
+        String id=playerId.toString();
+        if(!data.getStringList(base+".access").contains(id)) return false;
+        long expires=data.getLong(base+".accessExpiry."+id,0L);
+        if(expires>0L && System.currentTimeMillis()>=expires) {
+            List<String> access=new ArrayList<>(data.getStringList(base+".access"));
+            access.remove(id);
+            data.set(base+".access",access);
+            data.set(base+".accessExpiry."+id,null);
+            saveData();
+            Player online=Bukkit.getPlayer(playerId);
+            if(online!=null) msg(online,"Срок доступа к магазину "+shop+" истёк.");
+            return false;
+        }
+        return true;
+    }
     private boolean canBuild(Player player,Location at) {
         if(player.isOp()) return true;
         String shop=shopAt(at);
-        if(shop!=null)return data.getStringList("shops."+shop+".access").contains(player.getUniqueId().toString());
+        if(shop!=null)return hasShopAccess(shop,player.getUniqueId());
         ConfigurationSection sec=data.getConfigurationSection("regions");if(sec==null)return true;
         // City and house land is shared: every player may build there.
         // Explicit /create rg protection remains restricted to OPs.
@@ -1524,7 +1549,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         Player player=e.getPlayer();
         if(player.isOp())return;
         String shop=shopAt(e.getClickedBlock().getLocation());
-        if(shop!=null&&!data.getStringList("shops."+shop+".access").contains(player.getUniqueId().toString())){
+        if(shop!=null&&!hasShopAccess(shop,player.getUniqueId())){
             e.setCancelled(true);msg(player,"Нет доступа к контейнерам магазина "+shop+".");return;
         }
         String region=regionAt(e.getClickedBlock().getLocation());
