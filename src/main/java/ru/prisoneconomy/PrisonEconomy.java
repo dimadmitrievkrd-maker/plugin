@@ -1403,6 +1403,32 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             }
         }
     }
+    @EventHandler public void onHouseCityContainerOpen(InventoryOpenEvent e) {
+        if (!(e.getPlayer() instanceof Player opener)) return;
+        Inventory inventory=e.getInventory();
+        InventoryType type=inventory.getType();
+        if(type!=InventoryType.CHEST && type!=InventoryType.BARREL) return;
+        Location at=inventory.getLocation();
+        if(at==null) return;
+        String region=regionAt(at);
+        if(region==null) return;
+        String path="regions."+region;
+        String regionType=data.getString(path+".type","");
+        if(!regionType.equals("house") && !regionType.equals("city")) return;
+        String ownerText=data.getString(path+".owner","");
+        if(ownerText.isEmpty()) return;
+        UUID ownerId;
+        try { ownerId=UUID.fromString(ownerText); } catch(IllegalArgumentException ex) { return; }
+        if(ownerId.equals(opener.getUniqueId())) return;
+        Player owner=Bukkit.getPlayer(ownerId);
+        if(owner==null || !owner.isOnline()) return;
+        String label=type==InventoryType.BARREL?"бочку":"сундук";
+        owner.sendMessage(ChatColor.GOLD+"[Diamond SMP] "+ChatColor.YELLOW+opener.getName()
+            +ChatColor.GRAY+" открыл "+label+" в вашем "+(regionType.equals("city")?"городе ":"доме ")
+            +ChatColor.WHITE+data.getString(path+".displayName",region)+ChatColor.GRAY+" ("
+            +at.getBlockX()+", "+at.getBlockY()+", "+at.getBlockZ()+").");
+    }
+
     @EventHandler public void onProtectedInteract(PlayerInteractEvent e) {
         if(e.getClickedBlock()==null)return;
         Material type=e.getClickedBlock().getType();
