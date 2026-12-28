@@ -492,9 +492,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             } catch(Throwable ex) { getLogger().warning("Could not remove fake bot "+key+" for "+player.getName()+": "+ex.getMessage()); }
         }
     }
-    @EventHandler public void onServerPing(ServerListPingEvent e) {
-        e.setNumPlayers(e.getNumPlayers()+fakeBots.size());
-    }
+    // Paper 1.21.11 no longer exposes a mutable online-player count in ServerListPingEvent.
 
     private String findOwnedCity(Player player, Location at) {
         ConfigurationSection sec=data.getConfigurationSection("regions");if(sec==null)return null;
