@@ -1,5 +1,5 @@
 name: PrisonEconomy
-softdepend: [PacketEvents, voicechat]
+softdepend: [voicechat]
 version: 0.1.0
 main: ru.prisoneconomy.PrisonEconomy
 api-version: '1.21'
