@@ -847,6 +847,21 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             msg(e.getPlayer(),"Ящик заявлений установлен: воронка сверху, бочка снизу. Принимаются только книги.");
         });
     }
+    private boolean isApplicationBoxBarrel(Inventory inv) {
+        Location at=inv.getLocation();
+        return at!=null && data.contains("applicationBox.location.world")
+            && at.getWorld()!=null && at.getWorld().getName().equals(data.getString("applicationBox.location.world"))
+            && at.getBlockX()==data.getInt("applicationBox.location.x")
+            && at.getBlockY()==data.getInt("applicationBox.location.y")
+            && at.getBlockZ()==data.getInt("applicationBox.location.z");
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onApplicationBoxBarrelOpen(InventoryOpenEvent e) {
+        if(isApplicationBoxBarrel(e.getInventory()) && (!(e.getPlayer() instanceof Player p) || !admin(p))) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage(ChatColor.GOLD+"[PrisonEconomy] "+ChatColor.RESET+"Бочка предназначена только для хранения заявлений.");
+        }
+    }
     private boolean isApplicationBoxHopper(Inventory inv) {
         Location at=inv.getLocation();
         return at!=null && data.contains("applicationBox.location.world")
@@ -872,6 +887,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     public void onApplicationBoxClick(InventoryClickEvent e) {
         Inventory top=e.getView().getTopInventory();
         if(!isApplicationBoxHopper(top))return;
+        if(!admin((CommandSender)e.getWhoClicked()) && e.getRawSlot()>=0 && e.getRawSlot()<top.getSize() && e.getCurrentItem()!=null && e.getCurrentItem().getType()!=Material.AIR) { e.setCancelled(true); return; }
         ItemStack candidate=e.isShiftClick() ? e.getCurrentItem() : (e.getRawSlot()>=0 && e.getRawSlot()<top.getSize() ? e.getCursor() : null);
         if(candidate!=null && candidate.getType()!=Material.AIR && !isApplicationBook(candidate)) {
             e.setCancelled(true);
