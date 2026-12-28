@@ -155,7 +155,20 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         String cmd=c.getName().toLowerCase(Locale.ROOT);
 
-        if(cmd.equals("житель")) { if(!admin(s))return deny(s); if(!(s instanceof Player p)){msg(s,"Команда только в игре.");return true;} openVillagerSetup(p); return true; }
+        if(cmd.equals("житель")) {
+ if(!admin(s))return deny(s);
+ if(!(s instanceof Player p)){msg(s,"Команда только в игре.");return true;}
+ if(a.length==0){openVillagerSetup(p);return true;}
+ if(a.length==1 && (a[0].equalsIgnoreCase("талончик")||a[0].equalsIgnoreCase("заявление"))){
+  String kind=a[0].equalsIgnoreCase("талончик")?"ticket":"application";
+  org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);
+  v.setAI(false);v.setAware(false);v.setCollidable(false);v.setInvulnerable(true);v.setPersistent(true);v.setRemoveWhenFarAway(false);v.setCanPickupItems(false);
+  v.addScoreboardTag("prisoneconomy_"+kind+"_villager");
+  v.setCustomNameVisible(true);v.setCustomName(kind.equals("ticket")?ChatColor.GOLD+"Выдача талончиков":ChatColor.GREEN+"Подача заявлений");
+  msg(p,kind.equals("ticket")?"Житель талончиков создан.":"Житель заявлений создан. Перезарядка книги — 20 минут.");return true;
+ }
+ return usage(s,"/житель [талончик|заявление]");
+}
         if(cmd.equals("казна")) {
             if(!admin(s)) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
