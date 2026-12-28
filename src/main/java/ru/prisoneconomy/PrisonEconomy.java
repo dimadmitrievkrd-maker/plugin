@@ -619,6 +619,13 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @EventHandler public void onBlockBreak(org.bukkit.event.block.BlockBreakEvent e) {
         if(!canBuild(e.getPlayer(),e.getBlock().getLocation())){e.setCancelled(true);msg(e.getPlayer(),"Здесь нельзя ломать блоки: участок принадлежит другому игроку.");}
     }
+    @EventHandler public void onProtectedInteract(PlayerInteractEvent e) {
+        if(e.getClickedBlock()==null)return;
+        if(!canBuild(e.getPlayer(),e.getClickedBlock().getLocation())) {
+            e.setCancelled(true);
+            msg(e.getPlayer(),"Этот участок принадлежит другому игроку.");
+        }
+    }
     @EventHandler public void onPvp(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
         if(!(e.getEntity() instanceof Player victim))return;
         Player attacker=null;
