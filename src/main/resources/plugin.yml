@@ -48,7 +48,7 @@ commands:
     description: Set second land corner
   create:
     description: Register selected land
-    usage: /create <name> <house|city>
+    usage: /create <имя> [region|city] [владелец]
   diamondlist:
     description: Scan loaded containers for diamonds
   ipoooreg:
