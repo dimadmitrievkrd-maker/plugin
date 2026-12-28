@@ -8,6 +8,8 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.BookMeta;
@@ -769,7 +771,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private String inventoryLabel(Inventory inventory) {
         return switch(inventory.getType()) {
             case ENDER_CHEST -> "эндер-сундук";
-            case CHEST, ENDER_CHEST -> "сундук";
+            case CHEST -> "сундук";
             case BARREL -> "бочка";
             case DISPENSER -> "раздатчик";
             case DROPPER -> "выбрасыватель";
