@@ -920,6 +920,27 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onApplicationBoxHopperPickup(org.bukkit.event.inventory.InventoryPickupItemEvent e) {
+        if(!isApplicationBoxHopper(e.getInventory())) return;
+        org.bukkit.entity.Item dropped=e.getItem();
+        ItemStack submitted=dropped.getItemStack();
+        if(!isApplicationBook(submitted)) {
+            e.setCancelled(true);
+            return;
+        }
+        java.util.UUID thrower=dropped.getThrower();
+        Player sender=thrower==null?null:Bukkit.getPlayer(thrower);
+        String senderName=sender==null?"Неизвестный игрок":sender.getName();
+        String kind=switch(submitted.getType()) {
+            case WRITABLE_BOOK -> "книгу и перо";
+            case WRITTEN_BOOK -> "подписанную книгу";
+            default -> "обычную книгу";
+        };
+        Component line=Component.text("[PrisonEconomy] Игрок "+senderName+" отправил заявление ("+kind+") через воронку.");
+        for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
+        if(sender!=null && sender.isOnline()) msg(sender,"Заявление отправлено администраторам.");
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
     public void onApplicationBoxHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent e) {
         if(isApplicationBoxBarrel(e.getDestination()) &&
             (!isApplicationBoxHopper(e.getSource()) || !isApplicationBook(e.getItem()))) {
