@@ -1152,7 +1152,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         String type=data.getString("businesses."+receiver.getUniqueId()+".type","");
         if(!type.equals("ИП")&&!type.equals("ООО"))return 0;
         String currentShop=shopAt(receiver.getLocation());
-        if(currentShop!=null && receiver.getUniqueId().toString().equals(data.getString("shops."+currentShop+".owner","")))return 0;
+        if(currentShop!=null && receiver.getUniqueId().toString().equals(data.getString("shops."+currentShop+".owner","")) && hasShopAccess(currentShop,receiver.getUniqueId()))return 0;
         int total=0;for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND)total+=it.getAmount();
         int tax=total*13/100,left=tax;
         for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND&&left>0){
