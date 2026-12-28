@@ -316,7 +316,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
         if(cmd.equals("shopadd")) {
             if(!admin(s)) return deny(s);
-            if(a.length!=3)return usage(s,"/shopadd <магазин> <ник> <время: 1h|7d>");
+            if(a.length<3||a.length>4)return usage(s,"/shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]");
             String path="shops."+a[0];
             if(!data.contains(path)){msg(s,"Магазин не найден.");return true;}
             OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);
@@ -324,15 +324,26 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             long duration;
             try { duration=parseDuration(a[2]); if(duration<3600000L || duration>3650L*86400000L) throw new IllegalArgumentException(); }
             catch(Exception ex) { msg(s,"Неверное время. Примеры: 1h, 12h, 7d, 30d. Минимум 1 час, максимум 10 лет."); return true; }
+            int price=0;
+            try { if(a.length==4)price=Integer.parseInt(a[3]); if(price<0||price>1000000)throw new NumberFormatException(); }
+            catch(Exception ex){msg(s,"Цена должна быть от 0 до 1000000 алмазов.");return true;}
+            Player renter=target.getPlayer();
+            if(price>0 && renter==null){msg(s,"Чтобы списать оплату, игрок должен быть онлайн.");return true;}
+            if(price>0 && diamonds(renter)<price){msg(s,"У игрока недостаточно алмазов для аренды.");return true;}
+            if(price>0 && !takeDiamonds(renter,price)){msg(s,"Не удалось списать алмазы.");return true;}
             UUID uuid=target.getUniqueId();
-            List<String> access=data.getStringList(path+".access");
-            if(!access.contains(uuid.toString()))access.add(uuid.toString());
+            List<String> access=new ArrayList<>(data.getStringList(path+".access"));
+            access.clear();
+            access.add(uuid.toString());
             long expires=System.currentTimeMillis()+duration;
+            data.set(path+".owner",uuid.toString());
             data.set(path+".access",access);
             data.set(path+".accessExpiry."+uuid,expires);
+            data.set(path+".rentPrice",price);
             saveData();
-            msg(s,"Игрок "+target.getName()+" получил доступ к магазину "+a[0]+" на "+a[2]+".");
-            if(target.isOnline())msg(target.getPlayer(),"Тебе выдан доступ к магазину "+a[0]+" на "+a[2]+".");
+            if(price>0)depositTreasuryDiamonds(price);
+            msg(s,"Магазин "+a[0]+" выдан игроку "+target.getName()+" на "+a[2]+". Оплата в казну: "+price+" алм.");
+            if(renter!=null)msg(renter,"Ты арендовал магазин "+a[0]+" на "+a[2]+". Оплачено: "+price+" алм. Доступ закончится автоматически.");
             return true;
         }
         if(cmd.equals("create")) {
@@ -680,7 +691,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             data.set(key+".name",data.getString(path+".name")); data.set(key+".registeredBy",data.getString(path+".offeredBy"));
             data.set(key+".price",price); data.set(key+".registeredAt",System.currentTimeMillis());
             data.set(path+".status","accepted"); data.set(path+".acceptedAt",System.currentTimeMillis()); saveData();
-            msg(p,"Зарегистрировано: "+data.getString(key+".type")+" «"+data.getString(key+".name")+"». Оплачено: "+price+" алм.");
+            if(price>0)depositTreasuryDiamonds(price);
+            msg(p,"Зарегистрировано: "+data.getString(key+".type")+" «"+data.getString(key+".name")+"». Оплачено в казну: "+price+" алм.");
             return true;
         }
         if(cmd.equals("забратьбизнес")) {
@@ -1139,6 +1151,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private int taxBusinessDiamonds(List<ItemStack> incoming,Player receiver) {
         String type=data.getString("businesses."+receiver.getUniqueId()+".type","");
         if(!type.equals("ИП")&&!type.equals("ООО"))return 0;
+        String currentShop=shopAt(receiver.getLocation());
+        if(currentShop!=null && receiver.getUniqueId().toString().equals(data.getString("shops."+currentShop+".owner","")))return 0;
         int total=0;for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND)total+=it.getAmount();
         int tax=total*13/100,left=tax;
         for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND&&left>0){
