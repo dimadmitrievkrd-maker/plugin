@@ -124,6 +124,12 @@ commands:
   declinedeal:
     description: Decline a plot purchase offer
     usage: /declinedeal <id>
+  житель:
+    description: Create a stationary custom trading villager
+  трейд:
+    description: Open a player trade
+    aliases: [trade]
+    usage: /трейд <ник>
   bot:
     description: Create or remove fake player NPCs
     usage: /bot <create <name>|remove <name>|list>
