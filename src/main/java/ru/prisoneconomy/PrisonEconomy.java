@@ -1585,6 +1585,40 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         String region=regionAt(victim.getLocation());
         if(region!=null&&!data.getBoolean("regions."+region+".pvp",false))e.setCancelled(true);
     }
+    // Temporarily clear invisible LIGHT blocks from the oak tree's growth volume
+    // before vanilla handles bonemeal. Restore lights in positions the tree did not use.
+    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    public void onOakSaplingBonemeal(PlayerInteractEvent e) {
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Block sapling = e.getClickedBlock();
+        if (sapling == null || sapling.getType() != Material.OAK_SAPLING) return;
+        ItemStack held = e.getItem();
+        if (held == null || held.getType() != Material.BONE_MEAL) return;
+
+        List<BlockState> removedLights = new ArrayList<>();
+        Location base = sapling.getLocation();
+        // Oak trunks and canopies can occupy this small volume.
+        for (int dx = -3; dx <= 3; dx++) {
+            for (int dz = -3; dz <= 3; dz++) {
+                for (int dy = 1; dy <= 8; dy++) {
+                    Block target = base.clone().add(dx, dy, dz).getBlock();
+                    if (target.getType() != Material.LIGHT) continue;
+                    removedLights.add(target.getState());
+                    target.setType(Material.AIR, false);
+                }
+            }
+        }
+        if (removedLights.isEmpty()) return;
+
+        Bukkit.getScheduler().runTask(this, () -> {
+            for (BlockState oldLight : removedLights) {
+                Block current = oldLight.getBlock();
+                // If the tree used this position, keep the tree block.
+                if (current.getType() == Material.AIR) oldLight.update(true, false);
+            }
+        });
+    }
+
     @EventHandler public void onInteract(PlayerInteractEvent e){if(e.getItem()==null||e.getItem().getType()!=Material.STICK||!e.getItem().hasItemMeta())return;String name=e.getItem().getItemMeta().getDisplayName();if(name.equals(ChatColor.GOLD+"Проверка реестра земель")){
             e.setCancelled(true);Location check=e.getClickedBlock()==null?e.getPlayer().getLocation():e.getClickedBlock().getLocation();
             String region=regionAt(check);
