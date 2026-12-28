@@ -634,12 +634,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         public Inventory getInventory(){return null;}
     }
     private void openVillagerSetup(Player p) {
-        Inventory inv=Bukkit.createInventory(new VillagerHolder(),9,Component.text("Создание жителя"));
-        inv.setItem(0,new ItemStack(Material.EMERALD));
-        inv.setItem(4,new ItemStack(Material.GOLD_INGOT));
-        ItemStack ok=new ItemStack(Material.LIME_DYE); var meta=ok.getItemMeta(); meta.displayName(Component.text("Создать жителя")); ok.setItemMeta(meta); inv.setItem(8,ok);
+        Inventory inv=Bukkit.createInventory(new VillagerHolder(),27,Component.text("Создание жителя"));
+        ItemStack buyInfo=new ItemStack(Material.PAPER); var bm=buyInfo.getItemMeta(); bm.displayName(Component.text("Житель покупает")); buyInfo.setItemMeta(bm); inv.setItem(10,buyInfo);
+        ItemStack sellInfo=new ItemStack(Material.PAPER); var sm=sellInfo.getItemMeta(); sm.displayName(Component.text("Житель продаёт")); sellInfo.setItemMeta(sm); inv.setItem(16,sellInfo);
+        ItemStack ok=new ItemStack(Material.LIME_DYE); var meta=ok.getItemMeta(); meta.displayName(Component.text("Создать жителя")); ok.setItemMeta(meta); inv.setItem(22,ok);
         p.openInventory(inv);
-        msg(p,"Положи покупаемый предмет в слот 1, продаваемый — в слот 5. Нажми зелёный краситель.");
+        msg(p,"Перетащи предметы в два пустых слота: 11 — что житель покупает, 15 — что продаёт. Предметы после создания вернутся тебе.");
     }
     private void startTrade(Player a, Player b) {
         if(a.equals(b)||activeTrades.containsKey(a.getUniqueId())||activeTrades.containsKey(b.getUniqueId())) { msg(a,"Один из игроков уже участвует в обмене."); return; }
@@ -717,22 +717,49 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @EventHandler public void onVillagerSetupClick(InventoryClickEvent e) {
         if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
         int raw=e.getRawSlot();
-        if(raw<0)return;
-        if(raw>=9)return;
-        if(raw==8){e.setCancelled(true);
-            Player p=(Player)e.getWhoClicked(); ItemStack buy=e.getInventory().getItem(0), sell=e.getInventory().getItem(4);
+        if(raw<0){e.setCancelled(true);return;}
+        if(raw>=27){
+            if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK||e.getClick()==ClickType.DROP||e.getClick()==ClickType.CONTROL_DROP)e.setCancelled(true);
+            return;
+        }
+        if(raw==22){
+            e.setCancelled(true);
+            if(!(e.getWhoClicked() instanceof Player p))return;
+            ItemStack buy=e.getView().getTopInventory().getItem(11), sell=e.getView().getTopInventory().getItem(15);
             if(buy==null||sell==null||buy.getType()==Material.AIR||sell.getType()==Material.AIR){msg(p,"Заполни оба слота предметами.");return;}
+            ItemStack buyCopy=buy.clone(), sellCopy=sell.clone();
+            e.getView().getTopInventory().setItem(11,null); e.getView().getTopInventory().setItem(15,null);
+            giveBack(p,buy); giveBack(p,sell);
             org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);
-            v.setAI(false);v.setAware(false);v.setCollidable(false);v.setInvulnerable(true);v.setPersistent(true);v.setRemoveWhenFarAway(false);v.setCanPickupItems(false);
-            v.setRecipes(List.of(new MerchantRecipe(sell.clone(),Integer.MAX_VALUE) {{ addIngredient(buy.clone()); }}));
-            e.getInventory().setItem(0,null);e.getInventory().setItem(4,null);p.closeInventory();msg(p,"Житель создан на твоих координатах.");
-        } else if(raw!=0&&raw!=4)e.setCancelled(true);
+            v.setAI(false); v.setAware(false); v.setCollidable(false); v.setInvulnerable(true); v.setPersistent(true); v.setRemoveWhenFarAway(false); v.setCanPickupItems(false);
+            MerchantRecipe recipe=new MerchantRecipe(sellCopy,Integer.MAX_VALUE); recipe.addIngredient(buyCopy); v.setRecipes(List.of(recipe));
+            p.closeInventory(); msg(p,"Житель создан. Предметы настройки возвращены в инвентарь.");
+            return;
+        }
+        if(raw==11||raw==15){
+            if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK||e.getClick()==ClickType.DROP||e.getClick()==ClickType.CONTROL_DROP)e.setCancelled(true);
+            return;
+        }
+        e.setCancelled(true);
     }
-
+    private void giveBack(Player p, ItemStack item) {
+        if(item==null||item.getType()==Material.AIR)return;
+        Map<Integer,ItemStack> overflow=p.getInventory().addItem(item.clone());
+        for(ItemStack extra:overflow.values())p.getWorld().dropItemNaturally(p.getLocation(),extra);
+    }
     @EventHandler public void onVillagerSetupDrag(InventoryDragEvent e) {
         if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
-        for(int raw:e.getRawSlots())if(raw<9&&raw!=0&&raw!=4){e.setCancelled(true);return;}
+        for(int raw:e.getRawSlots())if(raw<27&&raw!=11&&raw!=15){e.setCancelled(true);return;}
     }
+    @EventHandler public void onVillagerSetupClose(InventoryCloseEvent e) {
+        if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
+        if(!(e.getPlayer() instanceof Player p))return;
+        Inventory inv=e.getView().getTopInventory();
+        ItemStack buy=inv.getItem(11),sell=inv.getItem(15);
+        inv.setItem(11,null);inv.setItem(15,null);
+        giveBack(p,buy);giveBack(p,sell);
+    }
+
     @EventHandler public void onTraderDamage(org.bukkit.event.entity.EntityDamageEvent e) {
         if(e.getEntity() instanceof org.bukkit.entity.Villager v && v.isInvulnerable())e.setCancelled(true);
     }
