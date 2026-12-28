@@ -439,6 +439,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(a.length<2 || a.length>3) return usage(s,"/"+cmd+" <ник> <название> [цена_в_алмазах]");
             OfflinePlayer target=Bukkit.getOfflinePlayer(a[0]);
             if(target.getName()==null) { msg(s,"Игрок не найден. Он должен хотя бы раз заходить на сервер."); return true; }
+            if(data.contains("businesses."+target.getUniqueId()+".type")){msg(s,"У игрока уже зарегистрирован бизнес. Сначала администратор должен забрать его.");return true;}
             String businessName=a[1].replace('_',' ');
             int price=0;
             try { if(a.length==3) price=Integer.parseInt(a[2]); if(price<0||price>1000000) throw new NumberFormatException(); }
