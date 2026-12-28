@@ -678,7 +678,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onCustomVillagerTrade(io.papermc.paper.event.player.PlayerTradeEvent e) {
-        org.bukkit.entity.Villager villager=e.getVillager();
+        org.bukkit.entity.AbstractVillager villager=e.getVillager();
         if(villager==null || !villager.getScoreboardTags().contains("prisoneconomy_admin_killable"))return;
         int diamondsReceived=0;
         for(ItemStack ingredient:e.getTrade().getIngredients())
