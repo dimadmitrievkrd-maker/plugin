@@ -48,18 +48,18 @@ commands:
     description: Set second land corner
   create:
     description: Register selected land
-    usage: /create <имя> [region|city] [владелец]
+    usage: /create <id> [region|city] [владелец] [название]
   diamondlist:
     description: Scan loaded containers for diamonds
   ipoooreg:
     description: Register a business
-    usage: /ип <ник> или /ооо <ник>
+    usage: /ип <ник> <название> [цена] или /ооо <ник>
   ип:
     description: Register a player as an individual entrepreneur
     usage: /ип <ник>
   ооо:
     description: Register a player as a limited liability company owner
-    usage: /ооо <ник>
+    usage: /ооо <ник> <название> [цена]
 
   pos:
     description: Set selection corner 1 or 2
@@ -127,3 +127,22 @@ permissions:
     default: op
   prisoneconomy.creditor:
     default: false
+
+  принятьбизнес:
+    description: Accept a business registration offer
+    usage: /принятьбизнес <ID>
+  отклонитьбизнес:
+    description: Decline a business registration offer
+    usage: /отклонитьбизнес <ID>
+  забратьбизнес:
+    description: Admin-only business revocation
+    usage: /забратьбизнес <ник>
+  франшиза:
+    description: Offer an ООО franchise for diamonds
+    usage: /франшиза <ник> <цена>
+  принятьфраншизу:
+    description: Accept an ООО franchise
+    usage: /принятьфраншизу <ID>
+  отклонитьфраншизу:
+    description: Decline an ООО franchise
+    usage: /отклонитьфраншизу <ID>
