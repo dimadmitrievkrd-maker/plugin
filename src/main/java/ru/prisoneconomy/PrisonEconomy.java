@@ -729,6 +729,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @EventHandler public void onTradeClose(InventoryCloseEvent e) {
         if(e.getView().getTopInventory().getHolder() instanceof TradeHolder h && !h.session.finished) abortTrade(h.session);
     }
+    private void giveBack(Player p, ItemStack item) {
+        if(item==null||item.getType()==Material.AIR)return;
+        Map<Integer,ItemStack> overflow=p.getInventory().addItem(item.clone());
+        for(ItemStack extra:overflow.values())p.getWorld().dropItemNaturally(p.getLocation(),extra);
+    }
     private boolean villagerTradeSlot(int slot) {
         for(int value:VILLAGER_BUY_SLOTS) if(value==slot)return true;
         for(int value:VILLAGER_SELL_SLOTS) if(value==slot)return true;
