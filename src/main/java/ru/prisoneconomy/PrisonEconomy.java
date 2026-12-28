@@ -287,7 +287,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
         if(cmd.equals("shopadd")) {
             if(!admin(s)) return deny(s);
-            if(a.length<3||a.length>4)return usage(s,"/shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]");
+            if(a.length<3||a.length>5)return usage(s,"/shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах] [комиссия%]");
             String path="shops."+a[0];
             if(!data.contains(path)){msg(s,"Магазин не найден.");return true;}
             OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);
@@ -295,9 +295,16 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             long duration;
             try { duration=parseDuration(a[2]); if(duration<3600000L || duration>3650L*86400000L) throw new IllegalArgumentException(); }
             catch(Exception ex) { msg(s,"Неверное время. Примеры: 1h, 12h, 7d, 30d. Минимум 1 час, максимум 10 лет."); return true; }
-            int price=0;
-            try { if(a.length==4)price=Integer.parseInt(a[3]); if(price<0||price>1000000)throw new NumberFormatException(); }
-            catch(Exception ex){msg(s,"Цена должна быть от 0 до 1000000 алмазов.");return true;}
+            int price=0, commission=0;
+            try {
+                if(a.length>=4)price=Integer.parseInt(a[3]);
+                if(price<0||price>1000000)throw new NumberFormatException();
+                if(a.length==5) {
+                    String raw=a[4].endsWith("%")?a[4].substring(0,a[4].length()-1):a[4];
+                    commission=Integer.parseInt(raw);
+                }
+                if(commission<0||commission>100)throw new NumberFormatException();
+            } catch(Exception ex){msg(s,"Цена должна быть от 0 до 1000000 алмазов, комиссия — от 0 до 100%.");return true;}
             Player renter=target.getPlayer();
             if(price>0 && renter==null){msg(s,"Чтобы списать оплату, игрок должен быть онлайн.");return true;}
             if(price>0 && diamonds(renter)<price){msg(s,"У игрока недостаточно алмазов для аренды.");return true;}
@@ -311,9 +318,10 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             data.set(path+".access",access);
             data.set(path+".accessExpiry."+uuid,expires);
             data.set(path+".rentPrice",price);
+            data.set(path+".commissionPercent",commission);
             saveData();
             if(price>0)depositTreasuryDiamonds(price);
-            msg(s,"Магазин "+a[0]+" выдан игроку "+target.getName()+" на "+a[2]+". Оплата в казну: "+price+" алм.");
+            msg(s,"Магазин "+a[0]+" выдан игроку "+target.getName()+" на "+a[2]+". Оплата: "+price+" алм. Комиссия с входящих алмазов: "+commission+"%.");
             if(renter!=null)msg(renter,"Ты арендовал магазин "+a[0]+" на "+a[2]+". Оплачено: "+price+" алм. Доступ закончится автоматически.");
             return true;
         }
@@ -1068,6 +1076,19 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     private void startTrade(Player a, Player b) {
         if(a.equals(b)||activeTrades.containsKey(a.getUniqueId())||activeTrades.containsKey(b.getUniqueId())) { msg(a,"Один из игроков уже участвует в обмене."); return; }
+        String typeA=data.getString("businesses."+a.getUniqueId()+".type","");
+        String typeB=data.getString("businesses."+b.getUniqueId()+".type","");
+        boolean businessA=typeA.equals("ИП")||typeA.equals("ООО");
+        boolean businessB=typeB.equals("ИП")||typeB.equals("ООО");
+        if(businessB&&!businessA){msg(a,"ИП/ООО должны сами начинать трейд из своего ларька.");msg(b,"Попроси второго игрока начать трейд, находясь рядом с твоим ларьком.");return;}
+        if(businessA) {
+            String shop=shopAt(a.getLocation());
+            if(shop==null || !a.getUniqueId().toString().equals(data.getString("shops."+shop+".owner","")) || !hasShopAccess(shop,a.getUniqueId())) {
+                msg(a,"Начать бизнес-трейд можно только внутри собственного арендованного ларька.");return;
+            }
+            if(businessB){msg(a,"Обмен между двумя ИП/ООО не поддерживается.");return;}
+            if(!withinShopDistance(b.getLocation(),shop,5.0)){msg(a,"Второй игрок должен находиться не дальше 5 блоков от твоего ларька.");msg(b,"Подойди в радиус 5 блоков от ларька, чтобы принять трейд.");return;}
+        }
         TradeSession t=new TradeSession(a.getUniqueId(),b.getUniqueId());
         t.inv=Bukkit.createInventory(new TradeHolder(t),54,Component.text("Обмен: "+a.getName()+" ↔ "+b.getName()));
         ItemStack confirm=new ItemStack(Material.LIME_CONCRETE); var m=confirm.getItemMeta(); m.displayName(Component.text("Подтвердить обмен")); confirm.setItemMeta(m);
@@ -1076,13 +1097,25 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         a.openInventory(t.inv); b.openInventory(t.inv);
         msg(a,"Обмен открыт. Твои слоты: 0–20."); msg(b,"Обмен открыт. Твои слоты: 33–53.");
     }
+    private boolean isBusiness(Player p) {
+        String type=data.getString("businesses."+p.getUniqueId()+".type","");
+        return type.equals("ИП")||type.equals("ООО");
+    }
     private boolean restrictedTradeItem(ItemStack it, Player receiver) {
         if(it==null)return false;
         Material m=it.getType();
         boolean restricted=m==Material.DIAMOND||m==Material.NETHERITE_INGOT||m==Material.IRON_INGOT||m==Material.GOLD_INGOT||m==Material.EMERALD;
         if(!restricted)return false;
-        if(m==Material.DIAMOND && data.contains("businesses."+receiver.getUniqueId()+".type"))return false;
+        if(m==Material.DIAMOND && isBusiness(receiver))return false;
         return true;
+    }
+    private boolean withinShopDistance(Location at,String shop,double radius) {
+        Location[] box=shopRegion(shop);
+        if(box==null||at.getWorld()!=box[0].getWorld())return false;
+        double x=Math.max(box[0].getBlockX(),Math.min(at.getX(),box[1].getBlockX()+1.0));
+        double y=Math.max(box[0].getBlockY(),Math.min(at.getY(),box[1].getBlockY()+1.0));
+        double z=Math.max(box[0].getBlockZ(),Math.min(at.getZ(),box[1].getBlockZ()+1.0));
+        return at.distanceSquared(new Location(at.getWorld(),x,y,z))<=radius*radius;
     }
     private void abortTrade(TradeSession t) {
         if(t.finished)return; t.finished=true;
@@ -1105,6 +1138,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for(int i=33;i<=53;i++)if(t.inv.getItem(i)!=null)fromB.add(t.inv.getItem(i).clone());
         for(ItemStack it:fromA)if(restrictedTradeItem(it,b)){msg(a,"Игрок "+b.getName()+" не может получать этот предмет.");msg(b,"Обмен отменён: запрещённый предмет.");abortTrade(t);return;}
         for(ItemStack it:fromB)if(restrictedTradeItem(it,a)){msg(b,"Игрок "+a.getName()+" не может получать этот предмет.");msg(a,"Обмен отменён: запрещённый предмет.");abortTrade(t);return;}
+        if(isBusiness(a)&&fromA.stream().anyMatch(it->it!=null&&it.getType()==Material.DIAMOND)) {msg(a,"ИП/ООО не могут предлагать алмазы в трейде.");abortTrade(t);return;}
+        if(isBusiness(b)&&fromB.stream().anyMatch(it->it!=null&&it.getType()==Material.DIAMOND)) {msg(b,"ИП/ООО не могут предлагать алмазы в трейде.");abortTrade(t);return;}
         t.finished=true; t.inv.clear(); activeTrades.remove(t.one);activeTrades.remove(t.two);
         int taxToB=taxBusinessDiamonds(fromA,b);
         int taxToA=taxBusinessDiamonds(fromB,a);
@@ -1131,6 +1166,9 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }return;}
         boolean own=first?raw<=20:raw>=33;
         if(!own){e.setCancelled(true);return;}
+        if(isBusiness(p) && e.getCursor()!=null && e.getCursor().getType()==Material.DIAMOND) {e.setCancelled(true);msg(p,"ИП/ООО не могут предлагать алмазы в трейде.");return;}
+        ItemStack current=e.getCurrentItem();
+        if(isBusiness(p) && current!=null && current.getType()==Material.DIAMOND && (e.getClick()==ClickType.LEFT||e.getClick()==ClickType.RIGHT)) {e.setCancelled(true);msg(p,"ИП/ООО не могут предлагать алмазы в трейде.");return;}
         if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK){e.setCancelled(true);return;}
         Bukkit.getScheduler().runTask(this,()->{if(!t.finished){t.oneOk=false;t.twoOk=false;}});
     }
@@ -1144,12 +1182,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(e.getView().getTopInventory().getHolder() instanceof TradeHolder h && !h.session.finished) abortTrade(h.session);
     }
     private int taxBusinessDiamonds(List<ItemStack> incoming,Player receiver) {
-        String type=data.getString("businesses."+receiver.getUniqueId()+".type","");
-        if(!type.equals("ИП")&&!type.equals("ООО"))return 0;
-        String currentShop=shopAt(receiver.getLocation());
-        if(currentShop!=null && receiver.getUniqueId().toString().equals(data.getString("shops."+currentShop+".owner","")) && hasShopAccess(currentShop,receiver.getUniqueId()))return 0;
+        if(!isBusiness(receiver))return 0;
+        String shop=shopAt(receiver.getLocation());
+        if(shop==null || !receiver.getUniqueId().toString().equals(data.getString("shops."+shop+".owner","")))return 0;
+        int percent=Math.max(0,Math.min(100,data.getInt("shops."+shop+".commissionPercent",0)));
         int total=0;for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND)total+=it.getAmount();
-        int tax=total*13/100,left=tax;
+        int tax=total*percent/100,left=tax;
         for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND&&left>0){
             int take=Math.min(left,it.getAmount());it.setAmount(it.getAmount()-take);left-=take;
         }
