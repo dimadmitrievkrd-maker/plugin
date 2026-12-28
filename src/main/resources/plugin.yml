@@ -6,6 +6,12 @@ api-version: '1.21'
 author: Server Admin
 description: Prison, contracts, land and business registry
 commands:
+  приватдобавить:
+    description: Give a player chest and barrel access in a private region
+    usage: /приватдобавить <регион> <ник>
+  приватубрать:
+    description: Remove a player's chest and barrel access in a private region
+    usage: /приватубрать <регион> <ник>
   kreditor:
     description: Grant or revoke creditor role
     usage: /kreditor <player>
