@@ -64,7 +64,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot","shopdel")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -652,7 +652,31 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(cmd.equals("реестркнига")){if(!admin(s))return deny(s);if(!(s instanceof Player p))return true;giveRegistryBook(p);return true;}
         if(cmd.equals("jail")){if(!admin(s))return deny(s);if(a.length!=1)return usage(s,"/jail <игрок>");Player t=Bukkit.getPlayerExact(a[0]);if(t==null){msg(s,"Игрок не найден.");return true;}jailed.add(t.getUniqueId());t.setGameMode(GameMode.ADVENTURE);t.sendMessage("Вы заключены в тюрьму.");saveData();msg(s,"Игрок заключён.");return true;}
         if(cmd.equals("unjail")){if(!admin(s))return deny(s);if(a.length!=1)return usage(s,"/unjail <игрок>");OfflinePlayer target=Bukkit.getOfflinePlayer(a[0]);if(target.getName()==null){msg(s,"Игрок не найден. Он должен хотя бы раз заходить на сервер.");return true;}UUID id=target.getUniqueId();if(!jailed.remove(id)){msg(s,"Игрок "+target.getName()+" не находится в тюрьме.");return true;}Player online=target.getPlayer();if(online!=null){online.setGameMode(GameMode.SURVIVAL);online.sendMessage("Вы освобождены из тюрьмы.");}saveData();msg(s,"Игрок "+target.getName()+" освобождён из тюрьмы.");return true;}
-        if(cmd.equals("палка")){if(s instanceof Player p){ItemStack stick=new ItemStack(Material.STICK);var meta=stick.getItemMeta();meta.setDisplayName(ChatColor.GOLD+"Проверка реестра земель");meta.setLore(List.of("Специальный инструмент реестра"));stick.setItemMeta(meta);p.getInventory().addItem(stick);msg(p,"Палка выдана.");}return true;}
+        if(cmd.equals("палка")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
+            ItemStack stick=new ItemStack(Material.STICK);
+            var meta=stick.getItemMeta();
+            meta.setDisplayName(ChatColor.GOLD+"Проверка реестра земель");
+            meta.setLore(List.of("Проверяет земельные участки и магазины"));
+            stick.setItemMeta(meta);
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(stick);
+            for(ItemStack extra:overflow.values()) p.getWorld().dropItemNaturally(p.getLocation(),extra);
+            msg(p,"Палка реестра выдана.");
+            return true;
+        }
+
+        if(cmd.equals("shopdel")) {
+            if(!admin(s)) return deny(s);
+            if(a.length!=1) return usage(s,"/shopdel <магазин>");
+            String id=a[0].toLowerCase(Locale.ROOT);
+            String path="shops."+id;
+            if(!data.contains(path)) { msg(s,"Магазин "+id+" не найден."); return true; }
+            data.set(path,null);
+            saveData();
+            msg(s,"Магазин "+id+" удалён из реестра. Блоки на месте не изменены.");
+            return true;
+        }
 
 
         if(cmd.equals("ип") || cmd.equals("ооо")) {
@@ -1389,7 +1413,32 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             &&l.getBlockY()>=corners[0].getBlockY()&&l.getBlockY()<=corners[1].getBlockY()
             &&l.getBlockZ()>=corners[0].getBlockZ()&&l.getBlockZ()<=corners[1].getBlockZ();
     }
-    private String regionAt(Location l) { for(var e:regions.entrySet())if(inside(l,e.getValue()))return e.getKey(); return null; }
+    private String regionAt(Location l) {
+        String best=null;
+        long bestVolume=Long.MAX_VALUE;
+        for(var entry:regions.entrySet()) {
+            Location[] b=entry.getValue();
+            if(!inside(l,b)) continue;
+            long sx=(long)b[1].getBlockX()-b[0].getBlockX()+1;
+            long sy=(long)b[1].getBlockY()-b[0].getBlockY()+1;
+            long sz=(long)b[1].getBlockZ()-b[0].getBlockZ()+1;
+            long volume=sx*sy*sz;
+            if(volume<bestVolume) { best=entry.getKey(); bestVolume=volume; }
+        }
+        return best;
+    }
+    private String displayPlayer(String raw) {
+        if(raw==null || raw.isBlank()) return "не указан";
+        try { return playerName(UUID.fromString(raw)); }
+        catch(IllegalArgumentException ex) { return raw; }
+    }
+    private String regionTypeLabel(String type) {
+        return switch(type==null?"region":type.toLowerCase(Locale.ROOT)) {
+            case "city" -> "город";
+            case "house" -> "дом";
+            default -> "приват";
+        };
+    }
     private void saveLocation(String path, Location l) {
         data.set(path+".world",l.getWorld().getName());data.set(path+".x",l.getX());data.set(path+".y",l.getY());data.set(path+".z",l.getZ());
         data.set(path+".yaw",l.getYaw());data.set(path+".pitch",l.getPitch());saveData();
@@ -1399,29 +1448,90 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         return w==null?null:new Location(w,data.getDouble(path+".x"),data.getDouble(path+".y"),data.getDouble(path+".z"),(float)data.getDouble(path+".yaw"),(float)data.getDouble(path+".pitch"));
     }
 
-    private void giveRegistryBook(Player p){
-        List<String> pages=new ArrayList<>();StringBuilder page=new StringBuilder("§lРЕЕСТР PrisonEconomy\n§0Сформировано: "+new Date()+"\n\n");
+    private void giveRegistryBook(Player p) {
+        List<String> pages=new ArrayList<>();
+        StringBuilder page=new StringBuilder("§lРЕЕСТР PrisonEconomy\n§0Сформировано: "+new Date()+"\n\n");
+        int[] counts=new int[4];
         ConfigurationSection loans=data.getConfigurationSection("loans");
-        if(loans!=null)for(String id:loans.getKeys(false)){
-            String path=loanPath(id);UUID lender=UUID.fromString(data.getString(path+".lender"));UUID borrower=UUID.fromString(data.getString(path+".borrower"));
-            String entry="ДОГОВОР "+data.getString(path+".type")+"\nКредитор: "+playerName(lender)+"\nДолжник: "+playerName(borrower)+"\nВыдано: "+data.getInt(path+".amount")+" алм.\nСтавка: "+data.getDouble(path+".percent")+"% каждые "+data.getString(path+".intervalLabel","1d")+"\nНачислено периодов: "+(data.getLong(path+".accepted")<=0?0:Math.max(0,(System.currentTimeMillis()-data.getLong(path+".accepted"))/Math.max(1,data.getLong(path+".intervalMillis",86400000L))))+"\nК возврату сейчас: "+(long)owed(id)+" алм.\nСрок: "+(data.getLong(path+".due")<=0?"после принятия":new Date(data.getLong(path+".due")))+"\nСтатус: "+status(id)+"\n\n";
-            if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();}page.append(entry);
+        if(loans!=null) for(String id:loans.getKeys(false)) {
+            String path=loanPath(id);
+            String lender=displayPlayer(data.getString(path+".lender"));
+            String borrower=displayPlayer(data.getString(path+".borrower"));
+            long accepted=data.getLong(path+".accepted");
+            long periods=accepted<=0?0:Math.max(0,(System.currentTimeMillis()-accepted)/Math.max(1,data.getLong(path+".intervalMillis",86400000L)));
+            String entry="ДОГОВОР "+data.getString(path+".type","кредит")+"\nКредитор: "+lender+"\nДолжник: "+borrower
+                +"\nВыдано: "+data.getInt(path+".amount")+" алм.\nСтавка: "+data.getDouble(path+".percent")+"% каждые "
+                +data.getString(path+".intervalLabel","1d")+"\nПериодов: "+periods+"\nК возврату: "+(long)owed(id)
+                +" алм.\nСрок: "+(data.getLong(path+".due")<=0?"после принятия":new Date(data.getLong(path+".due")))
+                +"\nСтатус: "+status(id)+"\n\n";
+            if(page.length()+entry.length()>240) { pages.add(page.toString()); page=new StringBuilder(); }
+            page.append(entry); counts[0]++;
         }
+
         ConfigurationSection businesses=data.getConfigurationSection("businesses");
         if(businesses!=null) for(String id:businesses.getKeys(false)) {
             String path="businesses."+id;
-            String entry="РЕЕСТР БИЗНЕСА: "+data.getString(path+".type","ИП")+"\nНазвание: "+data.getString(path+".name","без названия")+"\nВладелец: "+data.getString(path+".player",playerName(UUID.fromString(id)))+"\nКуплено за: "+data.getInt(path+".price",0)+" алм.\nЗарегистрировал: "+data.getString(path+".registeredBy","неизвестно")+"\nДата: "+new Date(data.getLong(path+".registeredAt"))+"\n";
-            ConfigurationSection franchises=data.getConfigurationSection(path+".franchises"); if(franchises!=null) for(String fid:franchises.getKeys(false)) entry+="Франшиза: "+data.getString(path+".franchises."+fid+".player",fid)+" — "+data.getInt(path+".franchises."+fid+".price")+" алм.\n"; entry+="\n";
-            if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
+            String fallback;
+            try { fallback=playerName(UUID.fromString(id)); } catch(IllegalArgumentException ex) { fallback=id; }
+            String entry="РЕЕСТР БИЗНЕСА: "+data.getString(path+".type","ИП")+"\nНазвание: "+data.getString(path+".name","без названия")
+                +"\nВладелец: "+data.getString(path+".player",fallback)+"\nКуплено за: "+data.getInt(path+".price",0)
+                +" алм.\nЗарегистрировал: "+data.getString(path+".registeredBy","неизвестно")
+                +"\nДата: "+new Date(data.getLong(path+".registeredAt"));
+            ConfigurationSection franchises=data.getConfigurationSection(path+".franchises");
+            if(franchises!=null) for(String fid:franchises.getKeys(false))
+                entry+="\nФраншиза: "+data.getString(path+".franchises."+fid+".player",fid)+" — "+data.getInt(path+".franchises."+fid+".price")+" алм.";
+            entry+="\n\n";
+            if(page.length()+entry.length()>240) { pages.add(page.toString()); page=new StringBuilder(); }
+            page.append(entry); counts[1]++;
         }
+
         ConfigurationSection regionSection=data.getConfigurationSection("regions");
         if(regionSection!=null) for(String name:regionSection.getKeys(false)) {
             String path="regions."+name;
-            String entry="ЗЕМЕЛЬНЫЙ УЧАСТОК: "+name+"\nНазвание: "+data.getString(path+".displayName",name)+"\nТип: "+data.getString(path+".type","region")+"\nМир: "+data.getString(path+".world")+"\nPvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено")+"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")+", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")+", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\n\n";
-            if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
+            String type=data.getString(path+".type","region");
+            String owner=displayPlayer(data.getString(path+".owner"));
+            String creator=displayPlayer(data.getString(path+".createdBy"));
+            String city=data.getString(path+".city","");
+            String entry="ЗЕМЕЛЬНЫЙ УЧАСТОК: "+name+"\nНазвание: "+data.getString(path+".displayName",name)
+                +"\nТип: "+regionTypeLabel(type)+"\nВладелец: "+owner+"\nСоздал: "+creator
+                +(city.isBlank()?"":"\nГород: "+data.getString("regions."+city+".displayName",city))
+                +"\nМир: "+data.getString(path+".world","неизвестен")+"\nPvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено")
+                +"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")
+                +", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")
+                +", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\n\n";
+            if(page.length()+entry.length()>240) { pages.add(page.toString()); page=new StringBuilder(); }
+            page.append(entry); counts[2]++;
         }
-        pages.add(page.toString());
-        ItemStack book=new ItemStack(Material.WRITTEN_BOOK);BookMeta meta=(BookMeta)book.getItemMeta();meta.setTitle("Реестр сервера");meta.setAuthor("PrisonEconomy");meta.setPages(pages);book.setItemMeta(meta);p.getInventory().addItem(book);msg(p,"Книга реестра выдана. Договоров: "+(loans==null?0:loans.getKeys(false).size()));
+
+        ConfigurationSection shops=data.getConfigurationSection("shops");
+        if(shops!=null) for(String id:shops.getKeys(false)) {
+            String path="shops."+id;
+            String owner=displayPlayer(data.getString(path+".owner"));
+            String parent=data.getString(path+".parent","не указан");
+            long expiry=0L;
+            ConfigurationSection expiries=data.getConfigurationSection(path+".accessExpiry");
+            if(expiries!=null) for(String key:expiries.getKeys(false)) expiry=Math.max(expiry,expiries.getLong(key));
+            String rent=owner.equals("не указан")?"свободен":(expiry>0&&expiry<=System.currentTimeMillis()?"аренда истекла":"арендован");
+            String entry="РЕЕСТР ЛАРЬКА: "+id+"\nСтатус: "+rent+"\nАрендатор: "+owner
+                +"\nРегион: "+parent+"\nСоздал: "+displayPlayer(data.getString(path+".createdBy"))
+                +"\nМир: "+data.getString(path+".world","неизвестен")
+                +"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")
+                +", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")
+                +", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")
+                +"\nОплата: "+data.getInt(path+".rentPrice",0)+" алм."
+                +(expiry>0?"\nДоступ до: "+new Date(expiry):"")+"\n\n";
+            if(page.length()+entry.length()>240) { pages.add(page.toString()); page=new StringBuilder(); }
+            page.append(entry); counts[3]++;
+        }
+
+        if(page.length()>0 || pages.isEmpty()) pages.add(page.toString());
+        ItemStack book=new ItemStack(Material.WRITTEN_BOOK);
+        BookMeta meta=(BookMeta)book.getItemMeta();
+        meta.setTitle("Реестр сервера"); meta.setAuthor("PrisonEconomy"); meta.setPages(pages);
+        book.setItemMeta(meta);
+        Map<Integer,ItemStack> overflow=p.getInventory().addItem(book);
+        for(ItemStack extra:overflow.values()) p.getWorld().dropItemNaturally(p.getLocation(),extra);
+        msg(p,"Книга реестра выдана. Договоров: "+counts[0]+", бизнесов: "+counts[1]+", участков: "+counts[2]+", ларьков: "+counts[3]+".");
     }
 
     private void scanLoadedContainers(CommandSender s){
@@ -1585,44 +1695,78 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         String region=regionAt(victim.getLocation());
         if(region!=null&&!data.getBoolean("regions."+region+".pvp",false))e.setCancelled(true);
     }
-    // Temporarily clear invisible LIGHT blocks from the oak tree's growth volume
-    // before vanilla handles bonemeal. Restore lights in positions the tree did not use.
+    // Temporarily clear invisible LIGHT blocks around any sapling while vanilla grows the tree.
+    // Restore only positions not occupied by the generated tree.
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
-    public void onOakSaplingBonemeal(PlayerInteractEvent e) {
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        Block sapling = e.getClickedBlock();
-        if (sapling == null || sapling.getType() != Material.OAK_SAPLING) return;
-        ItemStack held = e.getItem();
-        if (held == null || held.getType() != Material.BONE_MEAL) return;
+    public void onSaplingBonemeal(PlayerInteractEvent e) {
+        if(e.getAction()!=Action.RIGHT_CLICK_BLOCK) return;
+        Block sapling=e.getClickedBlock();
+        if(sapling==null || !Tag.SAPLINGS.isTagged(sapling.getType())) return;
+        ItemStack held=e.getItem();
+        if(held==null || held.getType()!=Material.BONE_MEAL) return;
 
-        List<BlockState> removedLights = new ArrayList<>();
-        Location base = sapling.getLocation();
-        // Oak trunks and canopies can occupy this small volume.
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                for (int dy = 1; dy <= 8; dy++) {
-                    Block target = base.clone().add(dx, dy, dz).getBlock();
-                    if (target.getType() != Material.LIGHT) continue;
+        List<BlockState> removedLights=new ArrayList<>();
+        Location base=sapling.getLocation();
+        for(int dx=-5;dx<=5;dx++) {
+            for(int dz=-5;dz<=5;dz++) {
+                for(int dy=1;dy<=16;dy++) {
+                    Block target=base.clone().add(dx,dy,dz).getBlock();
+                    if(target.getType()!=Material.LIGHT) continue;
                     removedLights.add(target.getState());
-                    target.setType(Material.AIR, false);
+                    target.setType(Material.AIR,false);
                 }
             }
         }
-        if (removedLights.isEmpty()) return;
-
-        Bukkit.getScheduler().runTask(this, () -> {
-            for (BlockState oldLight : removedLights) {
-                Block current = oldLight.getBlock();
-                // If the tree used this position, keep the tree block.
-                if (current.getType() == Material.AIR) oldLight.update(true, false);
+        if(removedLights.isEmpty()) return;
+        Bukkit.getScheduler().runTask(this,()->{
+            for(BlockState oldLight:removedLights) {
+                Block current=oldLight.getBlock();
+                if(current.getType()==Material.AIR) oldLight.update(true,false);
             }
         });
     }
 
-    @EventHandler public void onInteract(PlayerInteractEvent e){if(e.getItem()==null||e.getItem().getType()!=Material.STICK||!e.getItem().hasItemMeta())return;String name=e.getItem().getItemMeta().getDisplayName();if(name.equals(ChatColor.GOLD+"Проверка реестра земель")){
-            e.setCancelled(true);Location check=e.getClickedBlock()==null?e.getPlayer().getLocation():e.getClickedBlock().getLocation();
-            String region=regionAt(check);
-            if(region==null)e.getPlayer().sendMessage(ChatColor.GOLD+"Земельный реестр: этот участок не зарегистрирован.");
-            else e.getPlayer().sendMessage(ChatColor.GOLD+"Земельный реестр: участок зарегистрирован — "+region+" ("+regionTypes.getOrDefault(region,"region")+"), PvP "+(data.getBoolean("regions."+region+".pvp")?"включено":"выключено")+".");
-        }}
+    @EventHandler
+    public void onRegistryStickUse(PlayerInteractEvent e) {
+        ItemStack held=e.getItem();
+        if(held==null || held.getType()!=Material.STICK || !held.hasItemMeta()) return;
+        String display=held.getItemMeta().getDisplayName();
+        if(! (ChatColor.GOLD+"Проверка реестра земель").equals(display)) return;
+        if(e.getAction()!=Action.RIGHT_CLICK_BLOCK && e.getAction()!=Action.RIGHT_CLICK_AIR) return;
+        e.setCancelled(true);
+        Location check=e.getClickedBlock()==null?e.getPlayer().getLocation():e.getClickedBlock().getLocation();
+        Player player=e.getPlayer();
+        String shop=shopAt(check);
+        String region=regionAt(check);
+        if(region==null && shop==null) {
+            msg(player,"Проверка реестра: здесь нет зарегистрированного участка или ларька.");
+            return;
+        }
+        if(region!=null) {
+            String path="regions."+region;
+            String type=data.getString(path+".type","region");
+            msg(player,"Участок: "+data.getString(path+".displayName",region)+" [ID: "+region+"]");
+            msg(player,"Тип: "+regionTypeLabel(type)+" | владелец: "+displayPlayer(data.getString(path+".owner"))
+                +" | создал: "+displayPlayer(data.getString(path+".createdBy")));
+            String city=data.getString(path+".city","");
+            if(!city.isBlank()) msg(player,"Город: "+data.getString("regions."+city+".displayName",city));
+            msg(player,"Мир: "+data.getString(path+".world","неизвестен")+" | PvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено"));
+            msg(player,"Границы: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")
+                +", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")
+                +", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2"));
+        }
+        if(shop!=null) {
+            String path="shops."+shop;
+            String owner=displayPlayer(data.getString(path+".owner"));
+            long expiry=0L;
+            ConfigurationSection expiries=data.getConfigurationSection(path+".accessExpiry");
+            if(expiries!=null) for(String key:expiries.getKeys(false)) expiry=Math.max(expiry,expiries.getLong(key));
+            String status=owner.equals("не указан")?"свободен":(expiry>0&&expiry<=System.currentTimeMillis()?"срок аренды истёк":"арендован");
+            msg(player,"Ларёк: "+shop+" | "+status+" | арендатор: "+owner);
+            msg(player,"Родительский регион: "+data.getString(path+".parent","не указан")
+                +" | создан: "+displayPlayer(data.getString(path+".createdBy")));
+            msg(player,"Оплата: "+data.getInt(path+".rentPrice",0)+" алм."
+                +(expiry>0?" | до "+new Date(expiry):""));
+        }
+    }
 }
