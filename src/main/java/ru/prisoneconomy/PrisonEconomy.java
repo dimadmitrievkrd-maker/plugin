@@ -52,7 +52,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","spawn","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","bot")) {
+        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","bot")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -212,10 +212,48 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(!(s instanceof Player p)) return true;
             saveLocation("spawn",p.getLocation()); msg(p,"Точка спавна установлена."); return true;
         }
-        if(cmd.equals("setspawnpoint")) {
+        if(cmd.equals("setspawnpoint") || cmd.equals("setspawn")) {
             if(!admin(s)) return deny(s);
-            if(!(s instanceof Player p)) return true;
-            saveLocation("spawn",p.getLocation()); msg(p,"Точка спавна установлена."); return true;
+            if(!(s instanceof Player p)) { msg(s,"Команду нужно выполнить в игре."); return true; }
+            saveLocation("spawn",p.getLocation());
+            msg(p,"Точка спавна установлена.");
+            return true;
+        }
+        if(cmd.equals("setwarp")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) { msg(s,"Команду нужно выполнить в игре."); return true; }
+            if(a.length!=1) return usage(s,"/setwarp <имя>");
+            String name=a[0].toLowerCase(Locale.ROOT);
+            if(!name.matches("[a-z0-9_-]{1,24}")) { msg(s,"Имя варпа: латиница, цифры, _ или - (до 24 символов)."); return true; }
+            saveLocation("warps."+name,p.getLocation());
+            msg(p,"Варп '"+name+"' сохранён.");
+            return true;
+        }
+        if(cmd.equals("warp")) {
+            if(!(s instanceof Player p)) { msg(s,"Команду нужно выполнить в игре."); return true; }
+            if(a.length!=1) return usage(s,"/warp <имя>");
+            String name=a[0].toLowerCase(Locale.ROOT);
+            Location destination=readLocation("warps."+name);
+            if(destination==null) { msg(p,"Варп '"+name+"' не найден."); return true; }
+            p.teleport(destination);
+            msg(p,"Телепортация на варп '"+name+"'.");
+            return true;
+        }
+        if(cmd.equals("delwarp")) {
+            if(!admin(s)) return deny(s);
+            if(a.length!=1) return usage(s,"/delwarp <имя>");
+            String name=a[0].toLowerCase(Locale.ROOT);
+            if(!data.contains("warps."+name+".world")) { msg(s,"Такого варпа нет."); return true; }
+            data.set("warps."+name,null);
+            saveData();
+            msg(s,"Варп '"+name+"' удалён.");
+            return true;
+        }
+        if(cmd.equals("warps")) {
+            ConfigurationSection section=data.getConfigurationSection("warps");
+            Set<String> names=section==null?Set.of():section.getKeys(false);
+            msg(s,names.isEmpty()?"Варпов пока нет.":"Доступные варпы: "+String.join(", ",new TreeSet<>(names)));
+            return true;
         }
         if(cmd.equals("spawn")) {
             if(!(s instanceof Player p)) return true;
