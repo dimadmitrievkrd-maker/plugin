@@ -14,7 +14,7 @@ jobs:
           java-version: '21'
           cache: maven
       - name: Build
-        run: mvn -B -DskipTests package
+        run: mvn -B -DskipTests clean package
       - uses: actions/upload-artifact@v4
         with:
           name: PrisonEconomy-Paper-1.21.11
