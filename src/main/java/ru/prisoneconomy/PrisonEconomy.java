@@ -921,6 +921,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
     public void onApplicationBoxHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent e) {
+        if(isApplicationBoxBarrel(e.getDestination()) &&
+            (!isApplicationBoxHopper(e.getSource()) || !isApplicationBook(e.getItem()))) {
+            e.setCancelled(true);
+            return;
+        }
         if(isApplicationBoxHopper(e.getSource()) && !isApplicationBook(e.getItem())) e.setCancelled(true);
     }
 
