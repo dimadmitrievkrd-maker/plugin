@@ -4,7 +4,7 @@ version: 0.1.0
 main: ru.prisoneconomy.PrisonEconomy
 api-version: '1.21'
 author: Server Admin
-description: Prison, contracts, land, diamond alerts and anti-xray configuration
+description: Prison, contracts, land, villager trading and player exchanges
 commands:
   приватдобавить:
     description: Give a player chest and barrel access in a private region
