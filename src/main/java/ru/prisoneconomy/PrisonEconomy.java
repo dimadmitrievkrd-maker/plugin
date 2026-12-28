@@ -177,7 +177,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
 
         if(cmd.equals("pos1") || cmd.equals("pos2") || cmd.equals("pos")) {
-            if(!admin(s)) return deny(s);
+            if(!s.isOp()) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Эту команду можно выполнить только в игре."); return true; }
             String point;
             if(cmd.equals("pos1")) point="1";
@@ -194,7 +194,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             return true;
         }
         if(cmd.equals("create")) {
-            if(!admin(s)) return deny(s);
+            if(!s.isOp()) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Команду нужно выполнить в игре."); return true; }
             if(a.length<1 || a.length>4) return usage(s,"/create <id> [region|city] [владелец] [название] ИЛИ /create rg <id>");
             String type, name, ownerArg=null, displayName;
