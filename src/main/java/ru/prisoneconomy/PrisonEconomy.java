@@ -406,7 +406,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             data.set(base+".x1",Math.min(one.getBlockX(),two.getBlockX())); data.set(base+".x2",Math.max(one.getBlockX(),two.getBlockX()));
             data.set(base+".y1",Math.min(one.getBlockY(),two.getBlockY())); data.set(base+".y2",Math.max(one.getBlockY(),two.getBlockY()));
             data.set(base+".z1",Math.min(one.getBlockZ(),two.getBlockZ())); data.set(base+".z2",Math.max(one.getBlockZ(),two.getBlockZ()));
-            data.set(base+".type",type); data.set(base+".owner",owner); data.set(base+".displayName",displayName); data.set(base+".pvp",false);
+            data.set(base+".type",type); data.set(base+".owner",owner); data.set(base+".createdBy",p.getUniqueId().toString()); data.set(base+".displayName",displayName); data.set(base+".pvp",false);
             if(type.equals("house") && parentCity!=null) data.set(base+".city",parentCity);
             loadRegions(); saveData();
             msg(s,"Регион "+name+" создан. Название: "+displayName+". "+(type.equals("city")?"Владелец: "+ownerArg+". ":"")+"PvP выключено.");
