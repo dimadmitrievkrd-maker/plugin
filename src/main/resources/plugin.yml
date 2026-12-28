@@ -58,6 +58,9 @@ commands:
   shopadd:
     description: Rent an admin-created shop to a player for a duration and diamond fee
     usage: /shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]
+  shopdel:
+    description: Delete an admin-created shop
+    usage: /shopdel <id_ларька>
   diamondlist:
     description: Scan loaded containers for diamonds
   diamondtp:
