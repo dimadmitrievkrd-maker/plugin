@@ -52,7 +52,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -143,6 +143,27 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         String cmd=c.getName().toLowerCase(Locale.ROOT);
+
+        if(cmd.equals("приватдобавить") || cmd.equals("приватубрать")) {
+            if(!s.isOp()) return deny(s);
+            if(a.length!=2) return usage(s,"/приватдобавить или /приватубрать <регион> <ник>");
+            String region=a[0].toLowerCase(Locale.ROOT);
+            String path="regions."+region;
+            if(!data.contains(path)) { msg(s,"Приват '"+region+"' не найден."); return true; }
+            if(!a[1].matches("[A-Za-z0-9_]{3,16}")) { msg(s,"Неверный ник игрока."); return true; }
+            UUID target=Bukkit.getOfflinePlayer(a[1]).getUniqueId();
+            List<String> access=new ArrayList<>(data.getStringList(path+".containerAccess"));
+            if(cmd.equals("приватдобавить")) {
+                if(!access.contains(target.toString())) access.add(target.toString());
+                data.set(path+".containerAccess",access); saveData();
+                msg(s,a[1]+" добавлен в список доступа к сундукам и бочкам привата "+region+". Строить он не сможет.");
+            } else {
+                access.remove(target.toString());
+                data.set(path+".containerAccess",access); saveData();
+                msg(s,a[1]+" удалён из списка доступа к контейнерам привата "+region+".");
+            }
+            return true;
+        }
 
         if(cmd.equals("bot")) {
             if(!admin(s)) return deny(s);
@@ -625,6 +646,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }return false;
     }
     private boolean canBuild(Player player,Location at) {
+        if(player.isOp()) return true;
         ConfigurationSection sec=data.getConfigurationSection("regions");if(sec==null)return true;
         String uuid=player.getUniqueId().toString();
         // House permissions take priority over the surrounding city region.
@@ -717,10 +739,19 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     @EventHandler public void onProtectedInteract(PlayerInteractEvent e) {
         if(e.getClickedBlock()==null)return;
-        if(!canBuild(e.getPlayer(),e.getClickedBlock().getLocation())) {
-            e.setCancelled(true);
-            msg(e.getPlayer(),"Этот участок принадлежит другому игроку.");
-        }
+        Material type=e.getClickedBlock().getType();
+        if(type!=Material.CHEST && type!=Material.TRAPPED_CHEST && type!=Material.BARREL)return;
+        Player player=e.getPlayer();
+        if(player.isOp())return;
+        String region=regionAt(e.getClickedBlock().getLocation());
+        if(region==null)return;
+        String path="regions."+region;
+        String owner=data.getString(path+".owner","");
+        String uuid=player.getUniqueId().toString();
+        List<String> access=data.getStringList(path+".containerAccess");
+        if(uuid.equals(owner)||access.contains(uuid))return;
+        e.setCancelled(true);
+        msg(player,"Нет доступа к сундукам и бочкам этого привата.");
     }
     @EventHandler public void onPvp(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
         if(!(e.getEntity() instanceof Player victim))return;
