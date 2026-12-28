@@ -783,7 +783,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             Inventory inv=e.getView().getTopInventory();
             returnVillagerInputs(p,inv);
             org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);
-            v.setAI(false); v.setAware(false); v.setCollidable(false); v.setInvulnerable(true);
+            v.setAI(false); v.setAware(false); v.setCollidable(false); v.setInvulnerable(true); v.addScoreboardTag("prisoneconomy_admin_killable");
             v.setPersistent(true); v.setRemoveWhenFarAway(false); v.setCanPickupItems(false);
             v.setRecipes(recipes);
             p.closeInventory();
@@ -807,8 +807,17 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         returnVillagerInputs(p,e.getView().getTopInventory());
     }
 
-    @EventHandler public void onTraderDamage(org.bukkit.event.entity.EntityDamageEvent e) {
-        if(e.getEntity() instanceof org.bukkit.entity.Villager v && v.isInvulnerable())e.setCancelled(true);
+    @EventHandler(priority=org.bukkit.event.EventPriority.HIGHEST)
+    public void onTraderDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        if(!(e.getEntity() instanceof org.bukkit.entity.Villager v))return;
+        if(!v.getScoreboardTags().contains("prisoneconomy_admin_killable"))return;
+        if(e instanceof org.bukkit.event.entity.EntityDamageByEntityEvent hit &&
+           hit.getDamager() instanceof Player p && admin(p)) {
+            v.setInvulnerable(false);
+            e.setCancelled(false);
+            return;
+        }
+        e.setCancelled(true);
     }
 
     private void loadFakeBots() {
