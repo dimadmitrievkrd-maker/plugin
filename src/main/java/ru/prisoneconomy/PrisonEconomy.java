@@ -652,7 +652,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(cmd.equals("реестркнига")){if(!admin(s))return deny(s);if(!(s instanceof Player p))return true;giveRegistryBook(p);return true;}
         if(cmd.equals("jail")){if(!admin(s))return deny(s);if(a.length!=1)return usage(s,"/jail <игрок>");Player t=Bukkit.getPlayerExact(a[0]);if(t==null){msg(s,"Игрок не найден.");return true;}jailed.add(t.getUniqueId());t.setGameMode(GameMode.ADVENTURE);t.sendMessage("Вы заключены в тюрьму.");saveData();msg(s,"Игрок заключён.");return true;}
         if(cmd.equals("unjail")){if(!admin(s))return deny(s);if(a.length!=1)return usage(s,"/unjail <игрок>");OfflinePlayer target=Bukkit.getOfflinePlayer(a[0]);if(target.getName()==null){msg(s,"Игрок не найден. Он должен хотя бы раз заходить на сервер.");return true;}UUID id=target.getUniqueId();if(!jailed.remove(id)){msg(s,"Игрок "+target.getName()+" не находится в тюрьме.");return true;}Player online=target.getPlayer();if(online!=null){online.setGameMode(GameMode.SURVIVAL);online.sendMessage("Вы освобождены из тюрьмы.");}saveData();msg(s,"Игрок "+target.getName()+" освобождён из тюрьмы.");return true;}
-        if(cmd.equals("палка")){if(s instanceof Player p){ItemStack stick=new ItemStack(Material.STICK);var meta=stick.getItemMeta();meta.setDisplayName(ChatColor.GOLD+"Проверка реестра земель");meta.setLore(List.of("Специальный инструмент реестра"));stick.setItemMeta(meta);p.getInventory().addItem(stick);msg(p,"Палка выдана.");}return true;}
+        if(cmd.equals("палка")){if(!admin(s))return deny(s);if(s instanceof Player p){ItemStack stick=new ItemStack(Material.STICK);var meta=stick.getItemMeta();meta.setDisplayName(ChatColor.GOLD+"Проверка реестра земель");meta.setLore(List.of("Нажми ПКМ по блоку для проверки земли и ларька"));stick.setItemMeta(meta);p.getInventory().addItem(stick);msg(p,"Палка реестра выдана.");}return true;}
 
 
         if(cmd.equals("ип") || cmd.equals("ооо")) {
@@ -1417,7 +1417,19 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         ConfigurationSection regionSection=data.getConfigurationSection("regions");
         if(regionSection!=null) for(String name:regionSection.getKeys(false)) {
             String path="regions."+name;
-            String entry="ЗЕМЕЛЬНЫЙ УЧАСТОК: "+name+"\nНазвание: "+data.getString(path+".displayName",name)+"\nТип: "+data.getString(path+".type","region")+"\nМир: "+data.getString(path+".world")+"\nPvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено")+"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")+", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")+", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\n\n";
+            String ownerText=data.getString(path+".owner",""); String ownerName="не указан"; try { if(!ownerText.isEmpty()) ownerName=playerName(UUID.fromString(ownerText)); } catch(Exception ignored) {} String cityName=data.getString(path+".city",""); if(data.getString(path+".type","").equals("city")) cityName=name; String cityOwner="не указан"; if(!cityName.isEmpty()){String cityOwnerText=data.getString("regions."+cityName+".owner",""); try{if(!cityOwnerText.isEmpty())cityOwner=playerName(UUID.fromString(cityOwnerText));}catch(Exception ignored){}} String entry="ЗЕМЕЛЬНЫЙ УЧАСТОК: "+name+"\nНазвание: "+data.getString(path+".displayName",name)+"\nТип: "+data.getString(path+".type","region")+"\nВладелец: "+ownerName+"\nГород: "+(cityName.isEmpty()?"нет":data.getString("regions."+cityName+".displayName",cityName))+"\nВладелец города: "+cityOwner+"\nСоздал: "+data.getString(path+".createdBy","не указано")+"\nМир: "+data.getString(path+".world")+"\nPvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено")+"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")+", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")+", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\n\n";
+            if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
+        }
+
+        ConfigurationSection shopSection=data.getConfigurationSection("shops");
+        if(shopSection!=null) for(String id:shopSection.getKeys(false)) {
+            String path="shops."+id, ownerText=data.getString(path+".owner","");
+            String ownerName="нет арендатора";
+            try { if(!ownerText.isEmpty()) ownerName=playerName(UUID.fromString(ownerText)); } catch(Exception ignored) {}
+            String parent=data.getString(path+".parent","не указан");
+            long expiry=ownerText.isEmpty()?0L:data.getLong(path+".accessExpiry."+ownerText,0L);
+            String expires=expiry<=0L?"без срока":(expiry<System.currentTimeMillis()?"срок истёк":new Date(expiry).toString());
+            String entry="ЛАРЁК / МАГАЗИН: "+id+"\\nНазвание: "+data.getString(path+".displayName",id)+"\\nАрендатор / владелец: "+ownerName+"\\nРегион: "+parent+"\\nСоздал: "+data.getString(path+".createdBy","не указан")+"\\nАренда до: "+expires+"\\nЦена аренды: "+data.getInt(path+".rentPrice",0)+" алм.\\nМир: "+data.getString(path+".world")+"\\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")+", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")+", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\\n\\n";
             if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
         }
         pages.add(page.toString());
@@ -1585,10 +1597,40 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         String region=regionAt(victim.getLocation());
         if(region!=null&&!data.getBoolean("regions."+region+".pvp",false))e.setCancelled(true);
     }
-    @EventHandler public void onInteract(PlayerInteractEvent e){if(e.getItem()==null||e.getItem().getType()!=Material.STICK||!e.getItem().hasItemMeta())return;String name=e.getItem().getItemMeta().getDisplayName();if(name.equals(ChatColor.GOLD+"Проверка реестра земель")){
-            e.setCancelled(true);Location check=e.getClickedBlock()==null?e.getPlayer().getLocation():e.getClickedBlock().getLocation();
-            String region=regionAt(check);
-            if(region==null)e.getPlayer().sendMessage(ChatColor.GOLD+"Земельный реестр: этот участок не зарегистрирован.");
-            else e.getPlayer().sendMessage(ChatColor.GOLD+"Земельный реестр: участок зарегистрирован — "+region+" ("+regionTypes.getOrDefault(region,"region")+"), PvP "+(data.getBoolean("regions."+region+".pvp")?"включено":"выключено")+".");
-        }}
+    @EventHandler public void onInteract(PlayerInteractEvent e){
+        if(e.getItem()==null||e.getItem().getType()!=Material.STICK||!e.getItem().hasItemMeta())return;
+        if(!e.getItem().getItemMeta().getDisplayName().equals(ChatColor.GOLD+"Проверка реестра земель"))return;
+        if(e.getAction()!=org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK && e.getAction()!=org.bukkit.event.block.Action.RIGHT_CLICK_AIR)return;
+        e.setCancelled(true);
+        Player player=e.getPlayer();
+        Location check=e.getClickedBlock()==null?player.getLocation():e.getClickedBlock().getLocation();
+        String region=regionAt(check), shop=shopAt(check);
+        player.sendMessage(ChatColor.GOLD+"===== РЕЕСТР ЗЕМЕЛЬ =====");
+        player.sendMessage(ChatColor.YELLOW+"Точка: "+check.getWorld().getName()+" "+check.getBlockX()+", "+check.getBlockY()+", "+check.getBlockZ());
+        if(region==null) player.sendMessage(ChatColor.GRAY+"Регион: не зарегистрирован");
+        else {
+            String rp="regions."+region, type=data.getString(rp+".type","region"), owner=data.getString(rp+".owner","");
+            String ownerName="не указан"; try{if(!owner.isEmpty())ownerName=playerName(UUID.fromString(owner));}catch(Exception ignored){}
+            String city=data.getString(rp+".city",""); if(type.equals("city"))city=region;
+            String cityOwner="не указан";
+            if(!city.isEmpty()){String co=data.getString("regions."+city+".owner","");try{if(!co.isEmpty())cityOwner=playerName(UUID.fromString(co));}catch(Exception ignored){}}
+            player.sendMessage(ChatColor.GREEN+"Регион: "+data.getString(rp+".displayName",region)+" ["+region+"]");
+            player.sendMessage(ChatColor.GRAY+"Тип: "+type+" | Владелец: "+ownerName);
+            player.sendMessage(ChatColor.GRAY+"Город: "+(city.isEmpty()?"нет":data.getString("regions."+city+".displayName",city))+" | Владелец города: "+cityOwner);
+            player.sendMessage(ChatColor.GRAY+"PvP: "+(data.getBoolean(rp+".pvp")?"включено":"выключено"));
+        }
+        if(shop==null) player.sendMessage(ChatColor.GRAY+"Ларёк: отсутствует");
+        else {
+            String sp="shops."+shop, owner=data.getString(sp+".owner",""), ownerName="нет арендатора";
+            try{if(!owner.isEmpty())ownerName=playerName(UUID.fromString(owner));}catch(Exception ignored){}
+            long expiry=owner.isEmpty()?0L:data.getLong(sp+".accessExpiry."+owner,0L);
+            boolean active=!owner.isEmpty()&&(expiry<=0L||System.currentTimeMillis()<expiry);
+            player.sendMessage(ChatColor.AQUA+"Ларёк: "+data.getString(sp+".displayName",shop)+" ["+shop+"]");
+            player.sendMessage(ChatColor.GRAY+"Арендатор: "+ownerName+" | Аренда: "+(active?"активна":"не активна"));
+            player.sendMessage(ChatColor.GRAY+"Регион ларька: "+data.getString(sp+".parent","не указан"));
+            player.sendMessage(ChatColor.GRAY+"Создал: "+data.getString(sp+".createdBy","не указан"));
+            player.sendMessage(ChatColor.GRAY+"Срок: "+(expiry<=0L?"без ограничения":new Date(expiry).toString()));
+        }
+        player.sendMessage(ChatColor.GOLD+"========================");
+    }
 }
