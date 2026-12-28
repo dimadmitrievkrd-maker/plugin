@@ -718,7 +718,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
         int raw=e.getRawSlot();
         if(raw<0)return;
-        if(raw>=9){e.setCancelled(true);return;}
+        if(raw>=9)return;
         if(raw==8){e.setCancelled(true);
             Player p=(Player)e.getWhoClicked(); ItemStack buy=e.getInventory().getItem(0), sell=e.getInventory().getItem(4);
             if(buy==null||sell==null||buy.getType()==Material.AIR||sell.getType()==Material.AIR){msg(p,"Заполни оба слота предметами.");return;}
@@ -727,6 +727,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             v.setRecipes(List.of(new MerchantRecipe(sell.clone(),Integer.MAX_VALUE) {{ addIngredient(buy.clone()); }}));
             e.getInventory().setItem(0,null);e.getInventory().setItem(4,null);p.closeInventory();msg(p,"Житель создан на твоих координатах.");
         } else if(raw!=0&&raw!=4)e.setCancelled(true);
+    }
+
+    @EventHandler public void onVillagerSetupDrag(InventoryDragEvent e) {
+        if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
+        for(int raw:e.getRawSlots())if(raw<9&&raw!=0&&raw!=4){e.setCancelled(true);return;}
     }
     @EventHandler public void onTraderDamage(org.bukkit.event.entity.EntityDamageEvent e) {
         if(e.getEntity() instanceof org.bukkit.entity.Villager v && v.isInvulnerable())e.setCancelled(true);
