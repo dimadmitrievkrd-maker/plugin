@@ -539,7 +539,15 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             else {creditors.add(target.getUniqueId());msg(s,"Права кредитора выданы: "+target.getName());}
             saveData();return true;
         }
-        if(cmd.equals("credit")||cmd.equals("ipotec")){if(!(s instanceof Player p)){msg(s,"Только игрок.");return true;}offer(p,a,cmd);return true;}
+        if(cmd.equals("credit")||cmd.equals("ipotec")){
+            if(!(s instanceof Player p)){msg(s,"Только игрок.");return true;}
+            if(a.length==5 && a[0].startsWith("талон:")){
+                UUID owner=resolveTicketOwner(a[0]);if(owner==null){msg(p,"Талон не найден или срок его действия истёк.");return true;}
+                Player target=Bukkit.getPlayer(owner);if(target==null){msg(p,"Владелец талона должен быть онлайн.");return true;}
+                String[] args=a.clone();args[0]=target.getName();offer(p,args,cmd);consumeTicket(a[0]);return true;
+            }
+            offer(p,a,cmd);return true;
+        }
         if(cmd.equals("принять")){
             if(!(s instanceof Player p))return true;
             UUID id=pendingOffer.get(p.getUniqueId()); if(id==null){msg(p,"Нет ожидающих предложений.");return true;}
@@ -577,7 +585,10 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(cmd.equals("ип") || cmd.equals("ооо")) {
             if(!admin(s)) return deny(s);
             if(a.length<2 || a.length>3) return usage(s,"/"+cmd+" <ник> <название> [цена_в_алмазах]");
-            OfflinePlayer target=Bukkit.getOfflinePlayer(a[0]);
+            boolean byTicket=a[0].startsWith("талон:");
+            UUID ticketOwner=byTicket?resolveTicketOwner(a[0]):null;
+            if(byTicket && ticketOwner==null){msg(s,"Талон не найден или срок его действия истёк.");return true;}
+            OfflinePlayer target=byTicket?Bukkit.getOfflinePlayer(ticketOwner):Bukkit.getOfflinePlayer(a[0]);
             if(target.getName()==null) { msg(s,"Игрок не найден. Он должен хотя бы раз заходить на сервер."); return true; }
             if(data.contains("businesses."+target.getUniqueId()+".type")){msg(s,"У игрока уже зарегистрирован бизнес. Сначала администратор должен забрать его.");return true;}
             String businessName=a[1].replace('_',' ');
@@ -587,7 +598,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             String path="businessOffers."+UUID.randomUUID().toString().substring(0,8);
             data.set(path+".type",cmd.equals("ип")?"ИП":"ООО"); data.set(path+".target",target.getUniqueId().toString());
             data.set(path+".name",businessName); data.set(path+".price",price); data.set(path+".offeredBy",s.getName());
-            data.set(path+".status","pending"); data.set(path+".created",System.currentTimeMillis()); saveData();
+            data.set(path+".status","pending"); data.set(path+".created",System.currentTimeMillis()); if(byTicket)consumeTicket(a[0]); else saveData();
             String id=path.substring("businessOffers.".length());
             msg(s,"Предложение #"+id+" отправлено "+target.getName()+".");
             if(target.isOnline()) msg(target.getPlayer(),"Тебе предложили регистрацию "+data.getString(path+".type")+" «"+businessName+"» за "+price+" алм. /принятьбизнес "+id+" или /отклонитьбизнес "+id);
