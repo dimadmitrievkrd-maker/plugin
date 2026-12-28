@@ -1,14 +1,16 @@
 # Merge this anticheat section into config/paper-world-defaults.yml.
-# Paper 1.21.11 Anti-Xray: engine mode 2 for overworld and End.
+# Paper 1.21.11. Engine mode 2 uses fake ores to obscure real blocks.
+# Adding air helps obscure ores exposed in caves, but may reduce client FPS.
 anticheat:
   anti-xray:
     enabled: true
     engine-mode: 2
-    max-block-height: 64
+    max-block-height: 320
     update-radius: 2
     lava-obscures: false
     use-permission: false
     hidden-blocks:
+      - air
       - copper_ore
       - deepslate_copper_ore
       - raw_copper_block
@@ -28,6 +30,8 @@ anticheat:
       - redstone_ore
       - deepslate_redstone_ore
     replacement-blocks:
+      - chest
+      - barrel
       - stone
       - deepslate
       - tuff
@@ -36,5 +40,39 @@ anticheat:
       - granite
       - gravel
       - dirt
+      - coarse_dirt
+      - rooted_dirt
       - cobblestone
+      - mossy_cobblestone
+      - cobbled_deepslate
+      - polished_deepslate
+      - deepslate_bricks
+      - deepslate_tiles
+      - obsidian
+      - crying_obsidian
+      - basalt
+      - smooth_basalt
+      - blackstone
+      - polished_blackstone
+      - calcite
+      - dripstone_block
+      - terracotta
+      - white_terracotta
       - oak_planks
+      - spruce_planks
+      - birch_planks
+      - jungle_planks
+      - acacia_planks
+      - dark_oak_planks
+      - mangrove_planks
+      - cherry_planks
+      - bamboo_planks
+      - oak_log
+      - spruce_log
+      - birch_log
+      - stripped_oak_log
+      - glass
+      - glass_pane
+      - bricks
+      - stone_bricks
+      - mossy_stone_bricks
