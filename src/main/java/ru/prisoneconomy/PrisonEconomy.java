@@ -1133,6 +1133,15 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private void completeTrade(TradeSession t) {
         Player a=Bukkit.getPlayer(t.one), b=Bukkit.getPlayer(t.two);
         if(a==null||b==null){abortTrade(t);return;}
+        if(isBusiness(a)) {
+            String shop=shopAt(a.getLocation());
+            if(shop==null || !a.getUniqueId().toString().equals(data.getString("shops."+shop+".owner","")) ||
+               !hasShopAccess(shop,a.getUniqueId()) || !withinShopDistance(b.getLocation(),shop,5.0)) {
+                msg(a,"Условия бизнес-трейда больше не соблюдаются. Обмен отменён.");
+                msg(b,"Условия бизнес-трейда больше не соблюдаются. Обмен отменён.");
+                abortTrade(t);return;
+            }
+        }
         List<ItemStack> fromA=new ArrayList<>(), fromB=new ArrayList<>();
         for(int i=0;i<=20;i++)if(t.inv.getItem(i)!=null)fromA.add(t.inv.getItem(i).clone());
         for(int i=33;i<=53;i++)if(t.inv.getItem(i)!=null)fromB.add(t.inv.getItem(i).clone());
