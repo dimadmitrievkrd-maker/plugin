@@ -291,6 +291,42 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             msg(p,"УСПЕХ: точка "+point+" сохранена: "+selected.getWorld().getName()+" "+selected.getBlockX()+", "+selected.getBlockY()+", "+selected.getBlockZ()+".");
             return true;
         }
+        if(cmd.equals("create") && a.length>=1 && a[0].equalsIgnoreCase("shop")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) return true;
+            if(a.length!=2) return usage(s,"/create shop <id>");
+            String id=a[1].toLowerCase(Locale.ROOT);
+            if(!id.matches("[a-z0-9_-]{1,32}") || data.contains("shops."+id)){msg(p,"Неверный или занятый ID магазина.");return true;}
+            Location one=pos1.get(p.getUniqueId()), two=pos2.get(p.getUniqueId());
+            if(one==null||two==null||one.getWorld()!=two.getWorld()){msg(p,"Сначала выдели магазин: /pos1 и /pos2.");return true;}
+            Location[] box={new Location(one.getWorld(),Math.min(one.getBlockX(),two.getBlockX()),Math.min(one.getBlockY(),two.getBlockY()),Math.min(one.getBlockZ(),two.getBlockZ())),new Location(one.getWorld(),Math.max(one.getBlockX(),two.getBlockX()),Math.max(one.getBlockY(),two.getBlockY()),Math.max(one.getBlockZ(),two.getBlockZ()))};
+            String parent=null;
+            for(String rn:regions.keySet()) if(inside(box[0],regions.get(rn))&&inside(box[1],regions.get(rn))){parent=rn;break;}
+            if(parent==null){msg(p,"Магазин должен полностью находиться внутри существующего RG.");return true;}
+            ConfigurationSection shops=data.getConfigurationSection("shops");
+            if(shops!=null) for(String old:shops.getKeys(false)){Location[] b=shopRegion(old);if(b!=null&&boxesOverlap(box,b)){msg(p,"Территория пересекается с магазином "+old+".");return true;}}
+            String path="shops."+id;
+            data.set(path+".world",one.getWorld().getName());
+            data.set(path+".x1",box[0].getBlockX());data.set(path+".x2",box[1].getBlockX());
+            data.set(path+".y1",box[0].getBlockY());data.set(path+".y2",box[1].getBlockY());
+            data.set(path+".z1",box[0].getBlockZ());data.set(path+".z2",box[1].getBlockZ());
+            data.set(path+".parent",parent);data.set(path+".createdBy",p.getUniqueId().toString());data.set(path+".access",new ArrayList<String>());
+            saveData();msg(p,"Магазин "+id+" создан внутри RG "+parent+". Выдать доступ: /shopadd "+id+" <ник>.");
+            return true;
+        }
+        if(cmd.equals("shopadd")) {
+            if(!admin(s)) return deny(s);
+            if(a.length!=2)return usage(s,"/shopadd <магазин> <ник>");
+            String path="shops."+a[0];
+            if(!data.contains(path)){msg(s,"Магазин не найден.");return true;}
+            OfflinePlayer target=Bukkit.getOfflinePlayer(a[1]);
+            if(target.getName()==null){msg(s,"Игрок не найден.");return true;}
+            List<String> access=data.getStringList(path+".access");
+            if(!access.contains(target.getUniqueId().toString()))access.add(target.getUniqueId().toString());
+            data.set(path+".access",access);saveData();msg(s,"Игрок "+target.getName()+" получил доступ к магазину "+a[0]+".");
+            if(target.isOnline())msg(target.getPlayer(),"Тебе выдан доступ к магазину "+a[0]+".");
+            return true;
+        }
         if(cmd.equals("create")) {
             if(!(s instanceof Player p)) { msg(s,"Команду нужно выполнить в игре."); return true; }
             if(a.length<1 || a.length>4) return usage(s,"/create <id> [region|city] [владелец] [название] ИЛИ /create rg <id>");
@@ -1054,8 +1090,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for(ItemStack it:fromA)if(restrictedTradeItem(it,b)){msg(a,"Игрок "+b.getName()+" не может получать этот предмет.");msg(b,"Обмен отменён: запрещённый предмет.");abortTrade(t);return;}
         for(ItemStack it:fromB)if(restrictedTradeItem(it,a)){msg(b,"Игрок "+a.getName()+" не может получать этот предмет.");msg(a,"Обмен отменён: запрещённый предмет.");abortTrade(t);return;}
         t.finished=true; t.inv.clear(); activeTrades.remove(t.one);activeTrades.remove(t.two);
+        int taxToB=taxBusinessDiamonds(fromA,b);
+        int taxToA=taxBusinessDiamonds(fromB,a);
         for(ItemStack it:fromA){var over=b.getInventory().addItem(it);for(ItemStack x:over.values())b.getWorld().dropItemNaturally(b.getLocation(),x);}
         for(ItemStack it:fromB){var over=a.getInventory().addItem(it);for(ItemStack x:over.values())a.getWorld().dropItemNaturally(a.getLocation(),x);}
+        int totalTax=taxToA+taxToB;
+        if(totalTax>0){depositTreasuryDiamonds(totalTax);msg(a,"Налог бизнеса в казну: "+taxToB+" алм.");msg(b,"Налог бизнеса в казну: "+taxToA+" алм.");}
         a.closeInventory();b.closeInventory();msg(a,"Обмен завершён.");msg(b,"Обмен завершён.");
     }
     @EventHandler public void onTradeClick(InventoryClickEvent e) {
@@ -1086,6 +1126,17 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     @EventHandler public void onTradeClose(InventoryCloseEvent e) {
         if(e.getView().getTopInventory().getHolder() instanceof TradeHolder h && !h.session.finished) abortTrade(h.session);
+    }
+    private int taxBusinessDiamonds(List<ItemStack> incoming,Player receiver) {
+        String type=data.getString("businesses."+receiver.getUniqueId()+".type","");
+        if(!type.equals("ИП")&&!type.equals("ООО"))return 0;
+        int total=0;for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND)total+=it.getAmount();
+        int tax=total*13/100,left=tax;
+        for(ItemStack it:incoming)if(it!=null&&it.getType()==Material.DIAMOND&&left>0){
+            int take=Math.min(left,it.getAmount());it.setAmount(it.getAmount()-take);left-=take;
+        }
+        incoming.removeIf(it->it==null||it.getType()==Material.AIR||it.getAmount()<=0);
+        return tax;
     }
     private void giveBack(Player p, ItemStack item) {
         if(item==null||item.getType()==Material.AIR)return;
@@ -1251,8 +1302,23 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(x1<=data.getInt(path+".x2")&&x2>=data.getInt(path+".x1")&&y1<=data.getInt(path+".y2")&&y2>=data.getInt(path+".y1")&&z1<=data.getInt(path+".z2")&&z2>=data.getInt(path+".z1"))return true;
         }return false;
     }
+    private Location[] shopRegion(String id) {
+        String path="shops."+id;World w=Bukkit.getWorld(data.getString(path+".world",""));
+        if(w==null||!data.contains(path+".x1"))return null;
+        return new Location[]{new Location(w,data.getInt(path+".x1"),data.getInt(path+".y1"),data.getInt(path+".z1")),new Location(w,data.getInt(path+".x2"),data.getInt(path+".y2"),data.getInt(path+".z2"))};
+    }
+    private boolean boxesOverlap(Location[] a,Location[] b) {
+        if(a[0].getWorld()!=b[0].getWorld())return false;
+        return a[0].getBlockX()<=b[1].getBlockX()&&a[1].getBlockX()>=b[0].getBlockX()&&a[0].getBlockY()<=b[1].getBlockY()&&a[1].getBlockY()>=b[0].getBlockY()&&a[0].getBlockZ()<=b[1].getBlockZ()&&a[1].getBlockZ()>=b[0].getBlockZ();
+    }
+    private String shopAt(Location at) {
+        ConfigurationSection sec=data.getConfigurationSection("shops");if(sec==null)return null;
+        for(String id:sec.getKeys(false)){Location[] b=shopRegion(id);if(b!=null&&inside(at,b))return id;}return null;
+    }
     private boolean canBuild(Player player,Location at) {
         if(player.isOp()) return true;
+        String shop=shopAt(at);
+        if(shop!=null)return data.getStringList("shops."+shop+".access").contains(player.getUniqueId().toString());
         ConfigurationSection sec=data.getConfigurationSection("regions");if(sec==null)return true;
         // City and house land is shared: every player may build there.
         // Explicit /create rg protection remains restricted to OPs.
@@ -1456,6 +1522,10 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(type!=Material.CHEST && type!=Material.TRAPPED_CHEST && type!=Material.BARREL)return;
         Player player=e.getPlayer();
         if(player.isOp())return;
+        String shop=shopAt(e.getClickedBlock().getLocation());
+        if(shop!=null&&!data.getStringList("shops."+shop+".access").contains(player.getUniqueId().toString())){
+            e.setCancelled(true);msg(player,"Нет доступа к контейнерам магазина "+shop+".");return;
+        }
         String region=regionAt(e.getClickedBlock().getLocation());
         if(region==null)return;
         String path="regions."+region;
