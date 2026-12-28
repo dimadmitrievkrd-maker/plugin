@@ -53,6 +53,40 @@ commands:
   ipoooreg:
     description: Register a business
     usage: /ipoooreg <ИП|ООО> <name> <player>
+
+  pos:
+    description: Set selection corner 1 or 2
+    usage: /pos <1|2>
+  pvp:
+    description: Toggle PvP in a registered region
+    usage: /pvp <region> <enable|disable>
+  set:
+    description: Set server spawn point
+    usage: /set spawn point
+  setspawnpoint:
+    description: Set server spawn point
+  spawn:
+    description: Teleport to server spawn
+  tpa:
+    description: Request teleport to another player
+    usage: /tpa <player>
+  tpaccept:
+    description: Accept a teleport request
+  tpdeny:
+    description: Reject a teleport request
+  sethome:
+    description: Save a home
+    usage: /sethome [name]
+  home:
+    description: Teleport to a saved home
+    usage: /home [name]
+  plushome:
+    description: Give extra home slots to a player
+    usage: /plushome <player> <amount>
+  plus:
+    description: Admin bonus commands
+    usage: /plus set home <player> <amount>
+
 permissions:
   prisoneconomy.admin:
     default: op
