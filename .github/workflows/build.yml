@@ -1,7 +1,7 @@
 name: Build PrisonEconomy
 on:
   push:
-    branches: [main, rewrite/prisoneconomy-clean]
+    branches: [main, rewrite/prisoneconomy-clean, rewrite/registry-shops-clean]
   workflow_dispatch:
 jobs:
   build:
