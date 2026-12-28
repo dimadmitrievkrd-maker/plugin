@@ -45,6 +45,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Map<UUID, Integer> extraHomes = new HashMap<>();
     private final Map<String, NPC> fakeBots = new LinkedHashMap<>();
     private final Map<UUID, TradeSession> activeTrades = new HashMap<>();
+    private NamespacedKey treasuryKey;
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -54,12 +55,13 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         } else {
             reloadConfig();
         }
+        treasuryKey = new NamespacedKey(this, "treasury_barrel");
         dataFile = new File(getDataFolder(), "registry.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","житель","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","житель","казна","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -152,6 +154,24 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         String cmd=c.getName().toLowerCase(Locale.ROOT);
 
         if(cmd.equals("житель")) { if(!admin(s))return deny(s); if(!(s instanceof Player p)){msg(s,"Команда только в игре.");return true;} openVillagerSetup(p); return true; }
+        if(cmd.equals("казна")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
+            org.bukkit.block.Barrel existing=findTreasuryBarrel();
+            if(existing!=null) { msg(p,"Казна уже установлена: "+existing.getX()+", "+existing.getY()+", "+existing.getZ()+"."); return true; }
+            if(data.getBoolean("treasury.itemIssued",false)) { msg(p,"Бочка казны уже выдана. Установи её; после разрушения её можно будет получить этой командой снова."); return true; }
+            ItemStack item=new ItemStack(Material.BARREL);
+            var meta=item.getItemMeta();
+            meta.displayName(Component.text("Казна PrisonEconomy"));
+            meta.lore(List.of(Component.text("Единая казна алмазов с жителей"),Component.text("Устанавливается как обычная бочка")));
+            meta.getPersistentDataContainer().set(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
+            item.setItemMeta(meta);
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(item);
+            for(ItemStack extra:overflow.values()) p.getWorld().dropItemNaturally(p.getLocation(),extra);
+            data.set("treasury.itemIssued",true); saveData();
+            msg(p,"Бочка казны выдана. Поставь её в нужном месте: алмазы с покупок у созданных жителей будут поступать туда.");
+            return true;
+        }
         if(cmd.equals("трейд") || cmd.equals("trade")) { if(!(s instanceof Player p))return usage(s,"/трейд <ник>"); if(a.length!=1)return usage(s,"/трейд <ник>"); Player target=Bukkit.getPlayerExact(a[0]); if(target==null){msg(p,"Игрок должен быть онлайн.");return true;} if(target.equals(p)){msg(p,"Нельзя обмениваться с самим собой.");return true;} startTrade(p,target); return true; }
         if(cmd.equals("diamondtp")) {
             if(!admin(s)) return deny(s);
@@ -621,6 +641,83 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
 
 
+
+    private org.bukkit.block.Barrel findTreasuryBarrel() {
+        if(!data.contains("treasury.location.world")) return null;
+        World world=Bukkit.getWorld(data.getString("treasury.location.world",""));
+        if(world==null) return null;
+        Block block=world.getBlockAt(data.getInt("treasury.location.x"),data.getInt("treasury.location.y"),data.getInt("treasury.location.z"));
+        if(block.getType()!=Material.BARREL) return null;
+        BlockState state=block.getState();
+        if(!(state instanceof org.bukkit.block.Barrel barrel)) return null;
+        return barrel.getPersistentDataContainer().has(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE)?barrel:null;
+    }
+    private List<ItemStack> treasuryPendingItems() {
+        List<ItemStack> result=new ArrayList<>();
+        for(Object value:data.getList("treasury.pendingItems",Collections.emptyList()))
+            if(value instanceof ItemStack item && item.getType()!=Material.AIR) result.add(item.clone());
+        return result;
+    }
+    private void saveTreasuryPendingItems(List<ItemStack> items) {
+        data.set("treasury.pendingItems",items);
+    }
+    private void depositTreasuryDiamonds(int amount) {
+        if(amount<=0)return;
+        org.bukkit.block.Barrel barrel=findTreasuryBarrel();
+        if(barrel==null) {
+            List<ItemStack> pending=treasuryPendingItems();
+            int left=amount;
+            while(left>0) { int stack=Math.min(left,Material.DIAMOND.getMaxStackSize()); pending.add(new ItemStack(Material.DIAMOND,stack)); left-=stack; }
+            saveTreasuryPendingItems(pending); saveData(); return;
+        }
+        Map<Integer,ItemStack> overflow=barrel.getInventory().addItem(new ItemStack(Material.DIAMOND,amount));
+        List<ItemStack> pending=treasuryPendingItems();
+        for(ItemStack item:overflow.values()) pending.add(item.clone());
+        saveTreasuryPendingItems(pending);
+        barrel.update(); saveData();
+    }
+    @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
+    public void onCustomVillagerTrade(io.papermc.paper.event.player.PlayerTradeEvent e) {
+        org.bukkit.entity.Villager villager=e.getVillager();
+        if(villager==null || !villager.getScoreboardTags().contains("prisoneconomy_admin_killable"))return;
+        int diamondsReceived=0;
+        for(ItemStack ingredient:e.getTrade().getIngredients())
+            if(ingredient!=null && ingredient.getType()==Material.DIAMOND) diamondsReceived+=ingredient.getAmount();
+        if(diamondsReceived>0) depositTreasuryDiamonds(diamondsReceived);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onTreasuryPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        ItemStack hand=e.getItemInHand();
+        if(!hand.hasItemMeta() || !hand.getItemMeta().getPersistentDataContainer().has(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE))return;
+        org.bukkit.block.Barrel existing=findTreasuryBarrel();
+        if(existing!=null) { e.setCancelled(true); msg(e.getPlayer(),"Казна уже установлена в другом месте."); return; }
+        Block block=e.getBlockPlaced();
+        BlockState state=block.getState();
+        if(!(state instanceof org.bukkit.block.Barrel barrel)) { e.setCancelled(true); return; }
+        barrel.getPersistentDataContainer().set(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
+        barrel.update(true,false);
+        data.set("treasury.location.world",block.getWorld().getName());
+        data.set("treasury.location.x",block.getX()); data.set("treasury.location.y",block.getY()); data.set("treasury.location.z",block.getZ());
+        List<ItemStack> pending=treasuryPendingItems();
+        Map<Integer,ItemStack> overflow=barrel.getInventory().addItem(pending.toArray(new ItemStack[0]));
+        saveTreasuryPendingItems(new ArrayList<>(overflow.values()));
+        barrel.update(); saveData();
+        msg(e.getPlayer(),"Казна установлена. Накопленные алмазы перенесены в бочку; их можно забирать воронкой.");
+    }
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onTreasuryBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        Block block=e.getBlock();
+        if(block.getType()!=Material.BARREL || !(block.getState() instanceof org.bukkit.block.Barrel barrel) ||
+           !barrel.getPersistentDataContainer().has(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE))return;
+        if(!admin(e.getPlayer())) { e.setCancelled(true); msg(e.getPlayer(),"Казну может разрушить только администратор."); return; }
+        List<ItemStack> pending=treasuryPendingItems();
+        for(ItemStack item:barrel.getInventory().getContents()) if(item!=null && item.getType()!=Material.AIR) pending.add(item.clone());
+        saveTreasuryPendingItems(pending);
+        data.set("treasury.location",null); data.set("treasury.itemIssued",false); saveData();
+        e.setCancelled(true);
+        block.setType(Material.AIR);
+        msg(e.getPlayer(),"Казна снята. Всё содержимое сохранено; новую бочку можно получить командой /казна.");
+    }
 
     private static final class TradeSession {
         UUID one, two; Inventory inv; boolean oneOk=false, twoOk=false, finished=false;
