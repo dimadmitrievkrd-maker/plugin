@@ -1,4 +1,5 @@
-# Copy this anti-xray section into the Nether world's paper-world.yml.
+# Merge this anticheat section into the Nether world's paper-world.yml.
+# Engine mode 2 obscures exposed ore with fake blocks.
 anticheat:
   anti-xray:
     enabled: true
@@ -8,13 +9,28 @@ anticheat:
     lava-obscures: false
     use-permission: false
     hidden-blocks:
+      - air
       - ancient_debris
       - nether_gold_ore
       - nether_quartz_ore
+      - bone_block
+      - glowstone
+      - magma_block
+      - nether_bricks
+      - polished_blackstone_bricks
     replacement-blocks:
-      - netherrack
       - basalt
       - blackstone
       - gravel
+      - netherrack
       - soul_sand
       - soul_soil
+      - chest
+      - barrel
+      - obsidian
+      - crying_obsidian
+      - nether_bricks
+      - red_nether_bricks
+      - blackstone
+      - polished_blackstone
+      - polished_blackstone_bricks
