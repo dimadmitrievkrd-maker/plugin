@@ -648,22 +648,17 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private boolean canBuild(Player player,Location at) {
         if(player.isOp()) return true;
         ConfigurationSection sec=data.getConfigurationSection("regions");if(sec==null)return true;
-        String uuid=player.getUniqueId().toString();
-        // House permissions take priority over the surrounding city region.
-        for(String name:sec.getKeys(false)){String path="regions."+name;if(!data.getString(path+".type","").equals("house"))continue;
-            Location[] corners=dataRegion(name);if(corners==null||!inside(at,corners))continue;
-            if(uuid.equals(data.getString(path+".owner")))return true;
-            String city=data.getString(path+".city","");
-            return !city.isEmpty()&&uuid.equals(data.getString("regions."+city+".owner"));
+        // City and house land is shared: every player may build there.
+        // Explicit /create rg protection remains restricted to OPs.
+        for(String name:sec.getKeys(false)) {
+            String path="regions."+name;
+            Location[] corners=dataRegion(name);
+            if(corners==null || !inside(at,corners)) continue;
+            String type=data.getString(path+".type","region");
+            if(type.equals("house") || type.equals("city")) return true;
+            if(type.equals("region")) return false;
         }
-        // A private region (created with /create rg) blocks all non-OP building.
-        for(String name:sec.getKeys(false)){String path="regions."+name;if(!data.getString(path+".type","").equals("region"))continue;
-            Location[] corners=dataRegion(name);if(corners!=null&&inside(at,corners))return false;
-        }
-        // Outside a house/private region, the city owner controls the city.
-        for(String name:sec.getKeys(false)){String path="regions."+name;if(!data.getString(path+".type","").equals("city"))continue;
-            Location[] corners=dataRegion(name);if(corners!=null&&inside(at,corners))return uuid.equals(data.getString(path+".owner"));
-        }return true;
+        return true;
     }
     private void loadRegions() {
         regions.clear(); regionTypes.clear();
@@ -739,7 +734,27 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(!canBuild(e.getPlayer(),e.getBlock().getLocation())){e.setCancelled(true);msg(e.getPlayer(),"Здесь нельзя строить: участок принадлежит другому игроку.");}
     }
     @EventHandler public void onBlockBreak(org.bukkit.event.block.BlockBreakEvent e) {
-        if(!canBuild(e.getPlayer(),e.getBlock().getLocation())){e.setCancelled(true);msg(e.getPlayer(),"Здесь нельзя ломать блоки: участок принадлежит другому игроку.");}
+        Player breaker=e.getPlayer();
+        Location broken=e.getBlock().getLocation();
+        if(!canBuild(breaker,broken)){e.setCancelled(true);msg(breaker,"Здесь нельзя ломать блоки: это закрытый приват.");return;}
+        ConfigurationSection sec=data.getConfigurationSection("regions");
+        if(sec==null)return;
+        for(String name:sec.getKeys(false)) {
+            String path="regions."+name;
+            String type=data.getString(path+".type","");
+            if(!type.equals("city") && !type.equals("house"))continue;
+            Location[] corners=dataRegion(name);
+            if(corners==null || !inside(broken,corners))continue;
+            String owner=data.getString(path+".owner","");
+            if(owner.isEmpty() || owner.equals(breaker.getUniqueId().toString()))continue;
+            Player ownerPlayer=Bukkit.getPlayer(UUID.fromString(owner));
+            if(ownerPlayer!=null) {
+                ownerPlayer.sendMessage(ChatColor.GOLD+"[Diamond SMP] "+ChatColor.YELLOW+breaker.getName()
+                    +ChatColor.GRAY+" сломал блок в "+(type.equals("city")?"вашем городе ":"вашем доме ")
+                    +ChatColor.WHITE+name+ChatColor.GRAY+" ("
+                    +broken.getBlockX()+", "+broken.getBlockY()+", "+broken.getBlockZ()+").");
+            }
+        }
     }
     @EventHandler public void onProtectedInteract(PlayerInteractEvent e) {
         if(e.getClickedBlock()==null)return;
