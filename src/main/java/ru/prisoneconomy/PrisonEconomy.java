@@ -195,32 +195,55 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
         if(cmd.equals("create")) {
             if(!admin(s)) return deny(s);
-            if(!(s instanceof Player p) || a.length<1 || a.length>4) return usage(s,"/create <id> [region|city] [владелец] [название]");
+            if(!(s instanceof Player p)) { msg(s,"Команду нужно выполнить в игре."); return true; }
+            if(a.length<1 || a.length>4) return usage(s,"/create <id> [region|city] [владелец] [название] ИЛИ /create rg <id>");
+            String type, name, ownerArg=null, displayName;
+            if(a[0].equalsIgnoreCase("rg") || a[0].equalsIgnoreCase("region") || a[0].equalsIgnoreCase("city") || a[0].equalsIgnoreCase("house")) {
+                if(a.length<2) return usage(s,"/create rg <название> или /create city <id> <владелец> [название]");
+                type=a[0].equalsIgnoreCase("rg")?"region":a[0].toLowerCase(Locale.ROOT);
+                name=a[1].toLowerCase(Locale.ROOT);
+                if(type.equals("city")) {
+                    if(a.length<3) { msg(s,"Для города укажи владельца: /create city <id> <ник> [название]."); return true; }
+                    ownerArg=a[2];
+                    displayName=a.length>=4?a[3]:name;
+                } else displayName=a.length>=3?a[2]:name;
+            } else {
+                name=a[0].toLowerCase(Locale.ROOT);
+                type=a.length>=2?(a[1].equalsIgnoreCase("rg")?"region":a[1].toLowerCase(Locale.ROOT)):"region";
+                if(type.equals("city")) {
+                    if(a.length<3) { msg(s,"Для города укажи владельца: /create <id> city <ник> [название]."); return true; }
+                    ownerArg=a[2];
+                    displayName=a.length>=4?a[3]:name;
+                } else displayName=a.length>=3?a[2]:name;
+            }
+            if(!name.matches("[a-z0-9_-]{1,32}")) { msg(s,"Имя региона: латиница, цифры, _ или -."); return true; }
+            if(!Set.of("house","city","region").contains(type)) { msg(s,"Тип: rg (region), city или house."); return true; }
+            if(data.contains("regions."+name)) { msg(s,"Регион с таким именем уже существует."); return true; }
+            if(type.equals("city") && !ownerArg.matches("[A-Za-z0-9_]{3,16}")) { msg(s,"Неверный ник владельца."); return true; }
             Location one=pos1.get(p.getUniqueId()), two=pos2.get(p.getUniqueId());
-            if(one==null||two==null||one.getWorld()!=two.getWorld()){msg(s,"Сначала выдели обе точки: /pos 1 и /pos 2.");return true;}
-            String name=a[0].toLowerCase(Locale.ROOT);
-            if(!name.matches("[a-z0-9_-]{1,32}")){msg(s,"Имя: латиница, цифры, _ или -.");return true;}
-            String type=a.length>=2?a[1].toLowerCase(Locale.ROOT):"region";
-            if(!Set.of("house","city","region").contains(type)){msg(s,"Тип: house, city или region.");return true;}
-            if(data.contains("regions."+name)){msg(s,"Регион с таким именем уже существует.");return true;}
-            if(type.equals("city") && a.length<3){msg(s,"Для города укажи владельца: /create <id> city <ник> [название].");return true;}
-            if(type.equals("city") && a.length==3 && !a[2].matches("[A-Za-z0-9_]{3,16}")){msg(s,"Неверный ник владельца.");return true;}
-            String owner=type.equals("city")?Bukkit.getOfflinePlayer(a[2]).getUniqueId().toString():p.getUniqueId().toString();
+            if(one==null || two==null || one.getWorld()!=two.getWorld()) { msg(s,"Сначала выдели обе точки: /pos1 и /pos2. Проверь подтверждения координат."); return true; }
+            String owner=type.equals("city")?Bukkit.getOfflinePlayer(ownerArg).getUniqueId().toString():p.getUniqueId().toString();
             String base="regions."+name;
             data.set(base+".world",one.getWorld().getName());
             data.set(base+".x1",Math.min(one.getBlockX(),two.getBlockX())); data.set(base+".x2",Math.max(one.getBlockX(),two.getBlockX()));
             data.set(base+".y1",Math.min(one.getBlockY(),two.getBlockY())); data.set(base+".y2",Math.max(one.getBlockY(),two.getBlockY()));
             data.set(base+".z1",Math.min(one.getBlockZ(),two.getBlockZ())); data.set(base+".z2",Math.max(one.getBlockZ(),two.getBlockZ()));
-            data.set(base+".type",type); data.set(base+".owner",owner); data.set(base+".displayName",a.length>=4?a[3]:name); data.set(base+".pvp",false); loadRegions(); saveData();
-            msg(s,"Регион "+name+" создан. Название: "+data.getString(base+".displayName",name)+". "+(type.equals("city")?"Владелец: "+a[2]+". ":"")+"PvP выключено."); return true;
+            data.set(base+".type",type); data.set(base+".owner",owner); data.set(base+".displayName",displayName); data.set(base+".pvp",false);
+            loadRegions(); saveData();
+            msg(s,"Регион "+name+" создан. Название: "+displayName+". "+(type.equals("city")?"Владелец: "+ownerArg+". ":"")+"PvP выключено.");
+            return true;
         }
+
         if(cmd.equals("pvp")) {
             if(!admin(s)) return deny(s);
-            if(a.length!=2 || !(a[1].equalsIgnoreCase("enable")||a[1].equalsIgnoreCase("disable"))) return usage(s,"/pvp <регион> <enable|disable>");
+            if(a.length!=2 || !(a[1].equalsIgnoreCase("true")||a[1].equalsIgnoreCase("false")||a[1].equalsIgnoreCase("enable")||a[1].equalsIgnoreCase("disable")))
+                return usage(s,"/pvp <название> <true|false>");
             String key="regions."+a[0].toLowerCase(Locale.ROOT);
-            if(!data.contains(key)){msg(s,"Регион не найден.");return true;}
-            data.set(key+".pvp",a[1].equalsIgnoreCase("enable")); saveData(); loadRegions();
-            msg(s,"PvP в регионе "+a[0]+": "+(a[1].equalsIgnoreCase("enable")?"включено":"выключено")+"."); return true;
+            if(!data.contains(key)){msg(s,"Регион '"+a[0]+"' не найден.");return true;}
+            boolean enabled=a[1].equalsIgnoreCase("true")||a[1].equalsIgnoreCase("enable");
+            data.set(key+".pvp",enabled); saveData(); loadRegions();
+            msg(s,"PvP в регионе "+a[0]+": "+(enabled?"включено":"выключено")+".");
+            return true;
         }
         if(cmd.equals("set") && a.length==2 && a[0].equalsIgnoreCase("spawn") && a[1].equalsIgnoreCase("point")) {
             if(!admin(s)) return deny(s);
