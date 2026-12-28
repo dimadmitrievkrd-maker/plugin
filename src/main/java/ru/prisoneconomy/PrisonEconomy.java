@@ -215,7 +215,6 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             return true;
         }
         if(cmd.equals("create")) {
-            if(!s.isOp()) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Команду нужно выполнить в игре."); return true; }
             if(a.length<1 || a.length>4) return usage(s,"/create <id> [region|city] [владелец] [название] ИЛИ /create rg <id>");
             String type, name, ownerArg=null, displayName;
@@ -243,6 +242,32 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(type.equals("city") && !ownerArg.matches("[A-Za-z0-9_]{3,16}")) { msg(s,"Неверный ник владельца."); return true; }
             Location one=pos1.get(p.getUniqueId()), two=pos2.get(p.getUniqueId());
             if(one==null || two==null || one.getWorld()!=two.getWorld()) { msg(s,"Сначала выдели обе точки: /pos1 и /pos2. Проверь подтверждения координат."); return true; }
+            String parentCity=null;
+            if(type.equals("house") && !p.isOp()) {
+                ConfigurationSection cities=data.getConfigurationSection("regions");
+                if(cities!=null) for(String cityName:cities.getKeys(false)) {
+                    String cityPath="regions."+cityName;
+                    if(!data.getString(cityPath+".type","").equals("city")) continue;
+                    Location[] cityCorners=dataRegion(cityName);
+                    if(cityCorners!=null && inside(one,cityCorners) && inside(two,cityCorners)
+                        && p.getUniqueId().toString().equals(data.getString(cityPath+".owner",""))) {
+                        parentCity=cityName; break;
+                    }
+                }
+                if(parentCity==null) { msg(p,"Создавать дома может только OP или владелец города, и только внутри своего города."); return true; }
+            } else if(!p.isOp()) {
+                msg(p,"Создавать города и обычные приваты могут только администраторы с OP."); return true;
+            }
+            if(type.equals("house") && parentCity==null) {
+                ConfigurationSection cities=data.getConfigurationSection("regions");
+                if(cities!=null) for(String cityName:cities.getKeys(false)) {
+                    String cityPath="regions."+cityName;
+                    if(!data.getString(cityPath+".type","").equals("city")) continue;
+                    Location[] cityCorners=dataRegion(cityName);
+                    if(cityCorners!=null && inside(one,cityCorners) && inside(two,cityCorners)) { parentCity=cityName; break; }
+                }
+                if(parentCity==null) { msg(p,"Дом должен находиться внутри территории города."); return true; }
+            }
             String owner=type.equals("city")?Bukkit.getOfflinePlayer(ownerArg).getUniqueId().toString():p.getUniqueId().toString();
             String base="regions."+name;
             data.set(base+".world",one.getWorld().getName());
@@ -250,6 +275,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             data.set(base+".y1",Math.min(one.getBlockY(),two.getBlockY())); data.set(base+".y2",Math.max(one.getBlockY(),two.getBlockY()));
             data.set(base+".z1",Math.min(one.getBlockZ(),two.getBlockZ())); data.set(base+".z2",Math.max(one.getBlockZ(),two.getBlockZ()));
             data.set(base+".type",type); data.set(base+".owner",owner); data.set(base+".displayName",displayName); data.set(base+".pvp",false);
+            if(type.equals("house") && parentCity!=null) data.set(base+".city",parentCity);
             loadRegions(); saveData();
             msg(s,"Регион "+name+" создан. Название: "+displayName+". "+(type.equals("city")?"Владелец: "+ownerArg+". ":"")+"PvP выключено.");
             return true;
