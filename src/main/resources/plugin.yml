@@ -52,7 +52,13 @@ commands:
     description: Scan loaded containers for diamonds
   ipoooreg:
     description: Register a business
-    usage: /ipoooreg <ИП|ООО> <name> <player>
+    usage: /ип <ник> или /ооо <ник>
+  ип:
+    description: Register a player as an individual entrepreneur
+    usage: /ип <ник>
+  ооо:
+    description: Register a player as a limited liability company owner
+    usage: /ооо <ник>
 
   pos:
     description: Set selection corner 1 or 2
