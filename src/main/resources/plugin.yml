@@ -57,6 +57,9 @@ commands:
     usage: /create <id> [region|city] [владелец] [название]
   diamondlist:
     description: Scan loaded containers for diamonds
+  diamondtp:
+    description: Admin teleport to a diamond storage location
+    usage: /diamondtp <world> <x> <y> <z>
   ipoooreg:
     description: Register a business
     usage: /ип <ник> <название> [цена] или /ооо <ник> <название> [цена]
