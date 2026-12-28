@@ -85,6 +85,19 @@ commands:
     usage: /delwarp <name>
   warps:
     description: List available warps
+  post1:
+    description: Set first corner of a plot inside your city
+  post2:
+    description: Set second corner of a plot inside your city
+  deal:
+    description: Offer a plot for diamonds
+    usage: /deal <player> <diamonds>
+  acceptdeal:
+    description: Accept a plot purchase offer
+    usage: /acceptdeal <id>
+  declinedeal:
+    description: Decline a plot purchase offer
+    usage: /declinedeal <id>
   bot:
     description: Create or remove fake player NPCs
     usage: /bot <create <name>|remove <name>|list>
