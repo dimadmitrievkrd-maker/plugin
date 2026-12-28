@@ -674,13 +674,18 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             location.getBlockZ()==data.getInt("treasury.location.z");
     }
     private void flushTreasuryPending() {
-        org.bukkit.block.Barrel barrel=findTreasuryBarrel();
-        if(barrel==null)return;
         List<ItemStack> pending=treasuryPendingItems();
         if(pending.isEmpty())return;
+        org.bukkit.block.Barrel barrel=findTreasuryBarrel();
+        if(barrel==null)return;
         Map<Integer,ItemStack> overflow=barrel.getInventory().addItem(pending.toArray(new ItemStack[0]));
+        // Do not clear the saved queue unless the block state was actually written.
+        if(!barrel.update(true,false)) {
+            getLogger().warning("Treasury barrel inventory update failed; keeping "+pending.size()+" pending stacks.");
+            return;
+        }
         saveTreasuryPendingItems(new ArrayList<>(overflow.values()));
-        barrel.update(); saveData();
+        saveData();
     }
     @EventHandler public void onTreasuryHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent e) {
         if(!isTreasuryInventory(e.getSource()))return;
@@ -693,18 +698,18 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
     private void depositTreasuryDiamonds(int amount) {
         if(amount<=0)return;
-        org.bukkit.block.Barrel barrel=findTreasuryBarrel();
-        if(barrel==null) {
-            List<ItemStack> pending=treasuryPendingItems();
-            int left=amount;
-            while(left>0) { int stack=Math.min(left,Material.DIAMOND.getMaxStackSize()); pending.add(new ItemStack(Material.DIAMOND,stack)); left-=stack; }
-            saveTreasuryPendingItems(pending); saveData(); return;
-        }
-        Map<Integer,ItemStack> overflow=barrel.getInventory().addItem(new ItemStack(Material.DIAMOND,amount));
+        // Persist the deposit first. If the barrel is unloaded/full or its state
+        // cannot be saved this tick, the diamonds remain queued instead of vanishing.
         List<ItemStack> pending=treasuryPendingItems();
-        for(ItemStack item:overflow.values()) pending.add(item.clone());
+        int left=amount;
+        while(left>0) {
+            int stack=Math.min(left,Material.DIAMOND.getMaxStackSize());
+            pending.add(new ItemStack(Material.DIAMOND,stack));
+            left-=stack;
+        }
         saveTreasuryPendingItems(pending);
-        barrel.update(); saveData();
+        saveData();
+        flushTreasuryPending();
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onCustomVillagerTrade(io.papermc.paper.event.player.PlayerTradeEvent e) {
