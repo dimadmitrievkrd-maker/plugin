@@ -1,15 +1,14 @@
 # Merge this anticheat section into the Nether world's paper-world.yml.
-# Engine mode 2 obscures exposed ore with fake blocks.
+# Engine mode 1 replaces listed blocks with netherrack.
 anticheat:
   anti-xray:
     enabled: true
-    engine-mode: 2
+    engine-mode: 1
     max-block-height: 128
     update-radius: 2
     lava-obscures: false
     use-permission: false
     hidden-blocks:
-      - air
       - ancient_debris
       - nether_gold_ore
       - nether_quartz_ore
@@ -17,20 +16,50 @@ anticheat:
       - glowstone
       - magma_block
       - nether_bricks
+      - red_nether_bricks
       - polished_blackstone_bricks
-    replacement-blocks:
-      - basalt
-      - blackstone
-      - gravel
-      - netherrack
-      - soul_sand
-      - soul_soil
       - chest
       - barrel
+      - ender_chest
+      - shulker_box
+      - oak_planks
+      - spruce_planks
+      - birch_planks
+      - jungle_planks
+      - acacia_planks
+      - dark_oak_planks
+      - mangrove_planks
+      - cherry_planks
+      - bamboo_planks
+      - crimson_planks
+      - warped_planks
+      - oak_log
+      - spruce_log
+      - birch_log
+      - jungle_log
+      - acacia_log
+      - dark_oak_log
+      - mangrove_log
+      - cherry_log
+      - glass
+      - glass_pane
+      - bricks
+      - stone_bricks
+      - cobblestone
+      - mossy_cobblestone
       - obsidian
       - crying_obsidian
-      - nether_bricks
-      - red_nether_bricks
       - blackstone
       - polished_blackstone
-      - polished_blackstone_bricks
+      - basalt
+      - polished_basalt
+      - quartz_block
+      - quartz_bricks
+      - quartz_pillar
+      - netherite_block
+      - gold_block
+      - iron_block
+      - diamond_block
+      - emerald_block
+      - lapis_block
+      - redstone_block
