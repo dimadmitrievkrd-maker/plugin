@@ -661,6 +661,31 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private void saveTreasuryPendingItems(List<ItemStack> items) {
         data.set("treasury.pendingItems",items);
     }
+    private boolean isTreasuryInventory(Inventory inventory) {
+        Location location=inventory.getLocation();
+        if(location==null || !data.contains("treasury.location.world"))return false;
+        return location.getWorld()!=null && location.getWorld().getName().equals(data.getString("treasury.location.world")) &&
+            location.getBlockX()==data.getInt("treasury.location.x") && location.getBlockY()==data.getInt("treasury.location.y") &&
+            location.getBlockZ()==data.getInt("treasury.location.z");
+    }
+    private void flushTreasuryPending() {
+        org.bukkit.block.Barrel barrel=findTreasuryBarrel();
+        if(barrel==null)return;
+        List<ItemStack> pending=treasuryPendingItems();
+        if(pending.isEmpty())return;
+        Map<Integer,ItemStack> overflow=barrel.getInventory().addItem(pending.toArray(new ItemStack[0]));
+        saveTreasuryPendingItems(new ArrayList<>(overflow.values()));
+        barrel.update(); saveData();
+    }
+    @EventHandler public void onTreasuryHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent e) {
+        if(!isTreasuryInventory(e.getSource()))return;
+        Bukkit.getScheduler().runTask(this,this::flushTreasuryPending);
+    }
+    @EventHandler public void onTreasuryManualTake(InventoryClickEvent e) {
+        if(!isTreasuryInventory(e.getView().getTopInventory()))return;
+        Bukkit.getScheduler().runTask(this,this::flushTreasuryPending);
+    }
+
     private void depositTreasuryDiamonds(int amount) {
         if(amount<=0)return;
         org.bukkit.block.Barrel barrel=findTreasuryBarrel();
