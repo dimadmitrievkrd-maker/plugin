@@ -85,6 +85,9 @@ commands:
     usage: /delwarp <name>
   warps:
     description: List available warps
+  bot:
+    description: Create or remove fake player NPCs
+    usage: /bot <create <name>|remove <name>|list>
   spawn:
     description: Teleport to server spawn
   tpa:
@@ -111,7 +114,3 @@ permissions:
     default: op
   prisoneconomy.creditor:
     default: false
-
-  bot:
-    description: Create or remove fake player NPCs
-    usage: /bot <create <name>|remove <name>|list>
