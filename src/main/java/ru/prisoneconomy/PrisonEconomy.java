@@ -702,15 +702,31 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private void flushTreasuryPending() {
         List<ItemStack> pending=treasuryPendingItems();
         if(pending.isEmpty())return;
-        org.bukkit.block.Barrel barrel=findTreasuryBarrel();
-        if(barrel==null)return;
-        Map<Integer,ItemStack> overflow=barrel.getInventory().addItem(pending.toArray(new ItemStack[0]));
-        // Do not clear the saved queue unless the block state was actually written.
-        if(!barrel.update(true,false)) {
-            getLogger().warning("Treasury barrel inventory update failed; keeping "+pending.size()+" pending stacks.");
+        if(!data.contains("treasury.location.world"))return;
+        World world=Bukkit.getWorld(data.getString("treasury.location.world",""));
+        if(world==null)return;
+        int x=data.getInt("treasury.location.x"), y=data.getInt("treasury.location.y"), z=data.getInt("treasury.location.z");
+        // Resolve the live block inventory on the server thread. A detached BlockState
+        // snapshot can accept items without the world inventory reflecting the change.
+        Block block=world.getBlockAt(x,y,z);
+        if(block.getType()!=Material.BARREL) {
+            getLogger().warning("Treasury location is not a barrel: "+world.getName()+" "+x+", "+y+", "+z+" (found "+block.getType()+").");
             return;
         }
-        saveTreasuryPendingItems(new ArrayList<>(overflow.values()));
+        Inventory inventory=block.getState() instanceof org.bukkit.block.Barrel barrel ? barrel.getInventory() : null;
+        if(inventory==null)return;
+        List<ItemStack> overflow=new ArrayList<>();
+        for(ItemStack item:pending) {
+            Map<Integer,ItemStack> left=inventory.addItem(item.clone());
+            overflow.addAll(left.values());
+        }
+        // Persist the live block state first. Keep the queue untouched if update fails.
+        BlockState state=block.getState();
+        if(!(state instanceof org.bukkit.block.Barrel barrelState) || !barrelState.update(true)) {
+            getLogger().warning("Treasury barrel inventory update failed; keeping queued diamonds.");
+            return;
+        }
+        saveTreasuryPendingItems(overflow);
         saveData();
     }
     @EventHandler public void onTreasuryHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent e) {
@@ -777,8 +793,10 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for(ItemStack ingredient:e.getTrade().getIngredients())
             if(ingredient!=null && ingredient.getType()==Material.DIAMOND) diamondsReceived+=ingredient.getAmount();
         if(diamondsReceived>0) {
-            depositTreasuryDiamonds(diamondsReceived);
-            msg(e.getPlayer(),"В казну поступило алмазов: "+diamondsReceived+".");
+            // Let Paper finish applying the villager trade before touching the treasury inventory.
+            final int deposit=diamondsReceived;
+            Bukkit.getScheduler().runTask(this,()->depositTreasuryDiamonds(deposit));
+            msg(e.getPlayer(),"Получено алмазов для казны: "+diamondsReceived+". Зачисление выполняется.");
         }
     }
     @EventHandler(priority=EventPriority.HIGHEST)
