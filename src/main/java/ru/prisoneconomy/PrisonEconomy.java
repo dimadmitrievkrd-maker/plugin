@@ -159,7 +159,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
             org.bukkit.block.Barrel existing=findTreasuryBarrel();
             if(existing!=null) { msg(p,"Казна уже установлена: "+existing.getX()+", "+existing.getY()+", "+existing.getZ()+"."); return true; }
-            if(data.getBoolean("treasury.itemIssued",false)) { msg(p,"Бочка казны уже выдана. Установи её; после разрушения её можно будет получить этой командой снова."); return true; }
+            data.set("treasury.location",null);
+            data.set("treasury.itemIssued",false);
             ItemStack item=new ItemStack(Material.BARREL);
             var meta=item.getItemMeta();
             meta.displayName(Component.text("Казна PrisonEconomy"));
@@ -649,8 +650,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         Block block=world.getBlockAt(data.getInt("treasury.location.x"),data.getInt("treasury.location.y"),data.getInt("treasury.location.z"));
         if(block.getType()!=Material.BARREL) return null;
         BlockState state=block.getState();
-        if(!(state instanceof org.bukkit.block.Barrel barrel)) return null;
-        return barrel.getPersistentDataContainer().has(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE)?barrel:null;
+        return state instanceof org.bukkit.block.Barrel barrel ? barrel : null;
+    }
+    private boolean isTreasuryBlock(Block block) {
+        return data.contains("treasury.location.world") && block.getWorld().getName().equals(data.getString("treasury.location.world")) &&
+            block.getX()==data.getInt("treasury.location.x") && block.getY()==data.getInt("treasury.location.y") &&
+            block.getZ()==data.getInt("treasury.location.z");
     }
     private List<ItemStack> treasuryPendingItems() {
         List<ItemStack> result=new ArrayList<>();
@@ -703,12 +708,15 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onCustomVillagerTrade(io.papermc.paper.event.player.PlayerTradeEvent e) {
-        org.bukkit.entity.AbstractVillager villager=e.getVillager();
+        org.bukkit.entity.AbstractVillager villager=e.getMerchant();
         if(villager==null || !villager.getScoreboardTags().contains("prisoneconomy_admin_killable"))return;
         int diamondsReceived=0;
         for(ItemStack ingredient:e.getTrade().getIngredients())
             if(ingredient!=null && ingredient.getType()==Material.DIAMOND) diamondsReceived+=ingredient.getAmount();
-        if(diamondsReceived>0) depositTreasuryDiamonds(diamondsReceived);
+        if(diamondsReceived>0) {
+            depositTreasuryDiamonds(diamondsReceived);
+            msg(e.getPlayer(),"В казну поступило алмазов: "+diamondsReceived+".");
+        }
     }
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onTreasuryPlace(org.bukkit.event.block.BlockPlaceEvent e) {
@@ -719,21 +727,17 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         Block block=e.getBlockPlaced();
         BlockState state=block.getState();
         if(!(state instanceof org.bukkit.block.Barrel barrel)) { e.setCancelled(true); return; }
-        barrel.getPersistentDataContainer().set(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
-        barrel.update(true,false);
         data.set("treasury.location.world",block.getWorld().getName());
         data.set("treasury.location.x",block.getX()); data.set("treasury.location.y",block.getY()); data.set("treasury.location.z",block.getZ());
-        List<ItemStack> pending=treasuryPendingItems();
-        Map<Integer,ItemStack> overflow=barrel.getInventory().addItem(pending.toArray(new ItemStack[0]));
-        saveTreasuryPendingItems(new ArrayList<>(overflow.values()));
-        barrel.update(); saveData();
-        msg(e.getPlayer(),"Казна установлена. Накопленные алмазы перенесены в бочку; их можно забирать воронкой.");
+        data.set("treasury.itemIssued",false);
+        saveData();
+        Bukkit.getScheduler().runTask(this, this::flushTreasuryPending);
+        msg(e.getPlayer(),"Казна установлена. Алмазы жителей будут поступать сюда; их можно забирать воронкой.");
     }
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onTreasuryBreak(org.bukkit.event.block.BlockBreakEvent e) {
         Block block=e.getBlock();
-        if(block.getType()!=Material.BARREL || !(block.getState() instanceof org.bukkit.block.Barrel barrel) ||
-           !barrel.getPersistentDataContainer().has(treasuryKey,org.bukkit.persistence.PersistentDataType.BYTE))return;
+        if(block.getType()!=Material.BARREL || !isTreasuryBlock(block) || !(block.getState() instanceof org.bukkit.block.Barrel barrel))return;
         if(!admin(e.getPlayer())) { e.setCancelled(true); msg(e.getPlayer(),"Казну может разрушить только администратор."); return; }
         List<ItemStack> pending=treasuryPendingItems();
         for(ItemStack item:barrel.getInventory().getContents()) if(item!=null && item.getType()!=Material.AIR) pending.add(item.clone());
