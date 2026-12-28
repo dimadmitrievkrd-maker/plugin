@@ -633,13 +633,28 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private static final class VillagerHolder implements InventoryHolder {
         public Inventory getInventory(){return null;}
     }
+    private static final int[] VILLAGER_BUY_SLOTS = {10,11,12,13,14,15,16};
+    private static final int[] VILLAGER_SELL_SLOTS = {28,29,30,31,32,33,34};
+
     private void openVillagerSetup(Player p) {
-        Inventory inv=Bukkit.createInventory(new VillagerHolder(),27,Component.text("Создание жителя"));
-        ItemStack buyInfo=new ItemStack(Material.PAPER); var bm=buyInfo.getItemMeta(); bm.displayName(Component.text("Житель покупает")); buyInfo.setItemMeta(bm); inv.setItem(10,buyInfo);
-        ItemStack sellInfo=new ItemStack(Material.PAPER); var sm=sellInfo.getItemMeta(); sm.displayName(Component.text("Житель продаёт")); sellInfo.setItemMeta(sm); inv.setItem(16,sellInfo);
-        ItemStack ok=new ItemStack(Material.LIME_DYE); var meta=ok.getItemMeta(); meta.displayName(Component.text("Создать жителя")); ok.setItemMeta(meta); inv.setItem(22,ok);
+        Inventory inv=Bukkit.createInventory(new VillagerHolder(),54,Component.text("Создание жителя — до 7 сделок"));
+        ItemStack buyInfo=new ItemStack(Material.PAPER);
+        var bm=buyInfo.getItemMeta();
+        bm.displayName(Component.text("Верхний ряд: что житель покупает"));
+        buyInfo.setItemMeta(bm);
+        inv.setItem(4,buyInfo);
+        ItemStack sellInfo=new ItemStack(Material.PAPER);
+        var sm=sellInfo.getItemMeta();
+        sm.displayName(Component.text("Нижний ряд: что житель продаёт"));
+        sellInfo.setItemMeta(sm);
+        inv.setItem(22,sellInfo);
+        ItemStack ok=new ItemStack(Material.LIME_DYE);
+        var meta=ok.getItemMeta();
+        meta.displayName(Component.text("Создать жителя"));
+        ok.setItemMeta(meta);
+        inv.setItem(49,ok);
         p.openInventory(inv);
-        msg(p,"Перетащи предметы в два пустых слота: 11 — что житель покупает, 15 — что продаёт. Предметы после создания вернутся тебе.");
+        msg(p,"Настрой до 7 сделок: верхний ряд — предметы, которые житель покупает; нижний — что отдаёт. Пара в одинаковом столбце = одна сделка. Можно заполнить хоть 1, хоть 7 пар. Предметы после создания вернутся.");
     }
     private void startTrade(Player a, Player b) {
         if(a.equals(b)||activeTrades.containsKey(a.getUniqueId())||activeTrades.containsKey(b.getUniqueId())) { msg(a,"Один из игроков уже участвует в обмене."); return; }
@@ -714,50 +729,77 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @EventHandler public void onTradeClose(InventoryCloseEvent e) {
         if(e.getView().getTopInventory().getHolder() instanceof TradeHolder h && !h.session.finished) abortTrade(h.session);
     }
+    private boolean villagerTradeSlot(int slot) {
+        for(int value:VILLAGER_BUY_SLOTS) if(value==slot)return true;
+        for(int value:VILLAGER_SELL_SLOTS) if(value==slot)return true;
+        return false;
+    }
+    private void returnVillagerInputs(Player p, Inventory inv) {
+        for(int slot:VILLAGER_BUY_SLOTS) {
+            ItemStack item=inv.getItem(slot);
+            inv.setItem(slot,null);
+            giveBack(p,item);
+        }
+        for(int slot:VILLAGER_SELL_SLOTS) {
+            ItemStack item=inv.getItem(slot);
+            inv.setItem(slot,null);
+            giveBack(p,item);
+        }
+    }
     @EventHandler public void onVillagerSetupClick(InventoryClickEvent e) {
         if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
         int raw=e.getRawSlot();
         if(raw<0){e.setCancelled(true);return;}
-        if(raw>=27){
-            if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK||e.getClick()==ClickType.DROP||e.getClick()==ClickType.CONTROL_DROP)e.setCancelled(true);
+        if(raw>=54) {
+            if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK||
+               e.getClick()==ClickType.DROP||e.getClick()==ClickType.CONTROL_DROP)e.setCancelled(true);
             return;
         }
-        if(raw==22){
+        if(raw==49) {
             e.setCancelled(true);
             if(!(e.getWhoClicked() instanceof Player p))return;
-            ItemStack buy=e.getView().getTopInventory().getItem(11), sell=e.getView().getTopInventory().getItem(15);
-            if(buy==null||sell==null||buy.getType()==Material.AIR||sell.getType()==Material.AIR){msg(p,"Заполни оба слота предметами.");return;}
-            ItemStack buyCopy=buy.clone(), sellCopy=sell.clone();
-            e.getView().getTopInventory().setItem(11,null); e.getView().getTopInventory().setItem(15,null);
-            giveBack(p,buy); giveBack(p,sell);
+            List<MerchantRecipe> recipes=new ArrayList<>();
+            for(int i=0;i<7;i++) {
+                ItemStack buy=e.getView().getTopInventory().getItem(VILLAGER_BUY_SLOTS[i]);
+                ItemStack sell=e.getView().getTopInventory().getItem(VILLAGER_SELL_SLOTS[i]);
+                boolean hasBuy=buy!=null&&buy.getType()!=Material.AIR;
+                boolean hasSell=sell!=null&&sell.getType()!=Material.AIR;
+                if(hasBuy!=hasSell) {
+                    msg(p,"В сделке №"+(i+1)+" заполнена только одна сторона. Заполни оба слота или оставь оба пустыми.");
+                    return;
+                }
+                if(hasBuy) {
+                    MerchantRecipe recipe=new MerchantRecipe(sell.clone(),999999);
+                    recipe.addIngredient(buy.clone());
+                    recipes.add(recipe);
+                }
+            }
+            if(recipes.isEmpty()){msg(p,"Добавь хотя бы одну полную пару предметов.");return;}
+            Inventory inv=e.getView().getTopInventory();
+            returnVillagerInputs(p,inv);
             org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);
-            v.setAI(false); v.setAware(false); v.setCollidable(false); v.setInvulnerable(true); v.setPersistent(true); v.setRemoveWhenFarAway(false); v.setCanPickupItems(false);
-            MerchantRecipe recipe=new MerchantRecipe(sellCopy,Integer.MAX_VALUE); recipe.addIngredient(buyCopy); v.setRecipes(List.of(recipe));
-            p.closeInventory(); msg(p,"Житель создан. Предметы настройки возвращены в инвентарь.");
+            v.setAI(false); v.setAware(false); v.setCollidable(false); v.setInvulnerable(true);
+            v.setPersistent(true); v.setRemoveWhenFarAway(false); v.setCanPickupItems(false);
+            v.setRecipes(recipes);
+            p.closeInventory();
+            msg(p,"Житель создан. Добавлено сделок: "+recipes.size()+". Предметы настройки возвращены.");
             return;
         }
-        if(raw==11||raw==15){
-            if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK||e.getClick()==ClickType.DROP||e.getClick()==ClickType.CONTROL_DROP)e.setCancelled(true);
+        if(villagerTradeSlot(raw)) {
+            if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK||
+               e.getClick()==ClickType.DROP||e.getClick()==ClickType.CONTROL_DROP)e.setCancelled(true);
             return;
         }
         e.setCancelled(true);
     }
-    private void giveBack(Player p, ItemStack item) {
-        if(item==null||item.getType()==Material.AIR)return;
-        Map<Integer,ItemStack> overflow=p.getInventory().addItem(item.clone());
-        for(ItemStack extra:overflow.values())p.getWorld().dropItemNaturally(p.getLocation(),extra);
-    }
     @EventHandler public void onVillagerSetupDrag(InventoryDragEvent e) {
         if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
-        for(int raw:e.getRawSlots())if(raw<27&&raw!=11&&raw!=15){e.setCancelled(true);return;}
+        for(int raw:e.getRawSlots())if(raw<54&&!villagerTradeSlot(raw)){e.setCancelled(true);return;}
     }
     @EventHandler public void onVillagerSetupClose(InventoryCloseEvent e) {
         if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
         if(!(e.getPlayer() instanceof Player p))return;
-        Inventory inv=e.getView().getTopInventory();
-        ItemStack buy=inv.getItem(11),sell=inv.getItem(15);
-        inv.setItem(11,null);inv.setItem(15,null);
-        giveBack(p,buy);giveBack(p,sell);
+        returnVillagerInputs(p,e.getView().getTopInventory());
     }
 
     @EventHandler public void onTraderDamage(org.bukkit.event.entity.EntityDamageEvent e) {
