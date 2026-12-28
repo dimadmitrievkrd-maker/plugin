@@ -1,0 +1,40 @@
+# Merge this anticheat section into config/paper-world-defaults.yml.
+# Paper 1.21.11 Anti-Xray: engine mode 2 for overworld and End.
+anticheat:
+  anti-xray:
+    enabled: true
+    engine-mode: 2
+    max-block-height: 64
+    update-radius: 2
+    lava-obscures: false
+    use-permission: false
+    hidden-blocks:
+      - copper_ore
+      - deepslate_copper_ore
+      - raw_copper_block
+      - gold_ore
+      - deepslate_gold_ore
+      - iron_ore
+      - deepslate_iron_ore
+      - raw_iron_block
+      - coal_ore
+      - deepslate_coal_ore
+      - lapis_ore
+      - deepslate_lapis_ore
+      - diamond_ore
+      - deepslate_diamond_ore
+      - emerald_ore
+      - deepslate_emerald_ore
+      - redstone_ore
+      - deepslate_redstone_ore
+    replacement-blocks:
+      - stone
+      - deepslate
+      - tuff
+      - andesite
+      - diorite
+      - granite
+      - gravel
+      - dirt
+      - cobblestone
+      - oak_planks
