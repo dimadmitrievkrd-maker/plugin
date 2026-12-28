@@ -1,16 +1,15 @@
 # Merge this anticheat section into config/paper-world-defaults.yml.
-# Paper 1.21.11. Engine mode 2 uses fake ores to obscure real blocks.
-# Adding air helps obscure ores exposed in caves, but may reduce client FPS.
+# Paper 1.21.11. Engine mode 1 replaces listed blocks with stone/deepslate.
+# Concealed building blocks are shown as natural terrain to clients.
 anticheat:
   anti-xray:
     enabled: true
-    engine-mode: 2
+    engine-mode: 1
     max-block-height: 320
     update-radius: 2
     lava-obscures: false
     use-permission: false
     hidden-blocks:
-      - air
       - copper_ore
       - deepslate_copper_ore
       - raw_copper_block
@@ -29,35 +28,26 @@ anticheat:
       - deepslate_emerald_ore
       - redstone_ore
       - deepslate_redstone_ore
-    replacement-blocks:
       - chest
       - barrel
-      - stone
-      - deepslate
-      - tuff
-      - andesite
-      - diorite
-      - granite
-      - gravel
-      - dirt
-      - coarse_dirt
-      - rooted_dirt
-      - cobblestone
-      - mossy_cobblestone
-      - cobbled_deepslate
-      - polished_deepslate
-      - deepslate_bricks
-      - deepslate_tiles
-      - obsidian
-      - crying_obsidian
-      - basalt
-      - smooth_basalt
-      - blackstone
-      - polished_blackstone
-      - calcite
-      - dripstone_block
-      - terracotta
-      - white_terracotta
+      - ender_chest
+      - shulker_box
+      - white_shulker_box
+      - orange_shulker_box
+      - magenta_shulker_box
+      - light_blue_shulker_box
+      - yellow_shulker_box
+      - lime_shulker_box
+      - pink_shulker_box
+      - gray_shulker_box
+      - light_gray_shulker_box
+      - cyan_shulker_box
+      - purple_shulker_box
+      - blue_shulker_box
+      - brown_shulker_box
+      - green_shulker_box
+      - red_shulker_box
+      - black_shulker_box
       - oak_planks
       - spruce_planks
       - birch_planks
@@ -67,12 +57,48 @@ anticheat:
       - mangrove_planks
       - cherry_planks
       - bamboo_planks
+      - crimson_planks
+      - warped_planks
       - oak_log
       - spruce_log
       - birch_log
+      - jungle_log
+      - acacia_log
+      - dark_oak_log
+      - mangrove_log
+      - cherry_log
       - stripped_oak_log
+      - stripped_spruce_log
+      - stripped_birch_log
+      - stripped_jungle_log
+      - stripped_acacia_log
+      - stripped_dark_oak_log
+      - stripped_mangrove_log
+      - stripped_cherry_log
       - glass
       - glass_pane
       - bricks
       - stone_bricks
       - mossy_stone_bricks
+      - cracked_stone_bricks
+      - chiseled_stone_bricks
+      - cobblestone
+      - mossy_cobblestone
+      - cobbled_deepslate
+      - polished_deepslate
+      - deepslate_bricks
+      - deepslate_tiles
+      - obsidian
+      - crying_obsidian
+      - terracotta
+      - white_terracotta
+      - orange_terracotta
+      - yellow_terracotta
+      - red_terracotta
+      - black_terracotta
+      - white_concrete
+      - orange_concrete
+      - yellow_concrete
+      - red_concrete
+      - blue_concrete
+      - black_concrete
