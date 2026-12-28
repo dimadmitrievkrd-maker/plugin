@@ -20,11 +20,6 @@ import org.bukkit.inventory.*;
 import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.event.server.ServerListPingEvent;
-import com.github.retrooper.packetevents.PacketEvents;
-import com.github.retrooper.packetevents.protocol.npc.NPC;
-import com.github.retrooper.packetevents.protocol.player.UserProfile;
-import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoRemove;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 
 import java.io.File;
@@ -45,7 +40,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Map<String, Location[]> regions = new HashMap<>();
     private final Map<String, String> regionTypes = new HashMap<>();
     private final Map<UUID, Integer> extraHomes = new HashMap<>();
-    private final Map<String, NPC> fakeBots = new LinkedHashMap<>();
+    private final Set<String> fakeBots = new LinkedHashSet<>();
     private final Map<UUID, TradeSession> activeTrades = new HashMap<>();
     private NamespacedKey treasuryKey;
     private NamespacedKey applicationBoxKey;
@@ -245,34 +240,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
         if(cmd.equals("bot")) {
             if(!admin(s)) return deny(s);
-            if(a.length==0) return usage(s,"/bot <create <ник>|remove <ник>|list>");
-            if(a[0].equalsIgnoreCase("list")) {
-                msg(s,fakeBots.isEmpty()?"Фейковых игроков пока нет.":"Фейковые игроки: "+String.join(", ",fakeBots.keySet()));
-                return true;
-            }
-            if(a.length!=2 || !(a[0].equalsIgnoreCase("create")||a[0].equalsIgnoreCase("remove")))
-                return usage(s,"/bot <create <ник>|remove <ник>|list>");
-            String name=a[1];
-            if(!name.matches("[A-Za-z0-9_]{3,16}")) { msg(s,"Ник должен содержать 3–16 символов: латиница, цифры или _."); return true; }
-            String key=name.toLowerCase(Locale.ROOT);
-            if(a[0].equalsIgnoreCase("create")) {
-                if(!(s instanceof Player p)) { msg(s,"Создавать бота нужно в игре, стоя в нужном месте."); return true; }
-                if(fakeBots.containsKey(key)) { msg(s,"Бот с таким ником уже существует."); return true; }
-                if(!Bukkit.getPluginManager().isPluginEnabled("PacketEvents")) { msg(s,"Для фейковых игроков установи PacketEvents 2.11.0+ на сервер."); return true; }
-                Location l=p.getLocation();
-                String path="bots."+key;
-                data.set(path+".name",name); data.set(path+".world",l.getWorld().getName());
-                data.set(path+".x",l.getX()); data.set(path+".y",l.getY()); data.set(path+".z",l.getZ());
-                data.set(path+".yaw",l.getYaw()); data.set(path+".pitch",l.getPitch());
-                createFakeBot(key);
-                for(Player online:Bukkit.getOnlinePlayers()) spawnFakeBotFor(online,key);
-                saveData(); msg(s,"Фейковый игрок "+name+" создан в этой точке. Он появится в TAB и в счётчике онлайна.");
-                return true;
-            }
-            if(!fakeBots.containsKey(key)) { msg(s,"Такого бота нет."); return true; }
-            despawnFakeBot(key);
-            fakeBots.remove(key); data.set("bots."+key,null); saveData();
-            msg(s,"Фейковый игрок "+name+" удалён."); return true;
+            msg(s,"Система фейковых игроков отключена: она требовала PacketEvents. Остальные функции PrisonEconomy работают без этой библиотеки.");
+            return true;
         }
 
         if(cmd.equals("pos1") || cmd.equals("pos2") || cmd.equals("pos")) {
@@ -1280,49 +1249,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private void loadFakeBots() {
         fakeBots.clear();
         ConfigurationSection section=data.getConfigurationSection("bots");
-        if(section==null || section.getKeys(false).isEmpty()) return;
-        if(!Bukkit.getPluginManager().isPluginEnabled("PacketEvents")) {
-            getLogger().warning("Saved fake bots were found, but PacketEvents is not enabled. Fake bots are skipped; the rest of PrisonEconomy will continue loading.");
-            return;
-        }
-        for(String key:section.getKeys(false)) {
-            try {
-                createFakeBot(key);
-            } catch(Throwable ex) {
-                getLogger().warning("Could not load fake bot '"+key+"': "+ex.getClass().getSimpleName()+": "+ex.getMessage());
-            }
-        }
-    }
-    private void createFakeBot(String key) {
-        String path="bots."+key;
-        String name=data.getString(path+".name",key);
-        UUID uuid=UUID.nameUUIDFromBytes(("PrisonEconomyFakeBot:"+key).getBytes(java.nio.charset.StandardCharsets.UTF_8));
-        int entityId=100000+(uuid.hashCode() & 0x3fffffff);
-        NPC npc=new NPC(new UserProfile(uuid,name),entityId,Component.text(name));
-        npc.setLocation(new com.github.retrooper.packetevents.protocol.world.Location(
-            data.getDouble(path+".x"),data.getDouble(path+".y"),data.getDouble(path+".z"),
-            (float)data.getDouble(path+".yaw"),(float)data.getDouble(path+".pitch")));
-        fakeBots.put(key,npc);
-    }
-    private void spawnFakeBotFor(Player player,String key) {
-        NPC npc=fakeBots.get(key);
-        if(npc==null || !Bukkit.getPluginManager().isPluginEnabled("PacketEvents"))return;
-        try {
-            var user=PacketEvents.getAPI().getPlayerManager().getUser(player);
-            if(user!=null) npc.spawn(user.getChannel());
-        } catch(Throwable ex) { getLogger().warning("Could not spawn fake bot "+key+" for "+player.getName()+": "+ex.getMessage()); }
-    }
-    private void despawnFakeBot(String key) {
-        NPC npc=fakeBots.get(key);
-        if(npc==null || !Bukkit.getPluginManager().isPluginEnabled("PacketEvents"))return;
-        for(Player player:Bukkit.getOnlinePlayers()) {
-            try {
-                var user=PacketEvents.getAPI().getPlayerManager().getUser(player);
-                if(user!=null) {
-                    npc.despawn(user.getChannel());
-                    PacketEvents.getAPI().getPlayerManager().sendPacket(player,new WrapperPlayServerPlayerInfoRemove(npc.getProfile().getUUID()));
-                }
-            } catch(Throwable ex) { getLogger().warning("Could not remove fake bot "+key+" for "+player.getName()+": "+ex.getMessage()); }
+        if(section!=null && !section.getKeys(false).isEmpty()) {
+            getLogger().warning("Saved fake bot entries are ignored because the PacketEvents-dependent fake-player feature is disabled. Other plugin features will continue loading.");
         }
     }
     // Paper 1.21.11 no longer exposes a mutable online-player count in ServerListPingEvent.
@@ -1618,7 +1546,6 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @EventHandler public void onJoin(PlayerJoinEvent e){
         Player p=e.getPlayer();lastLocations.put(p.getUniqueId(),p.getLocation().clone());
         if(jailed.contains(p.getUniqueId()))p.setGameMode(GameMode.ADVENTURE);
-        if(Bukkit.getPluginManager().isPluginEnabled("PacketEvents")) Bukkit.getScheduler().runTask(this,()->{ for(String key:fakeBots.keySet()) spawnFakeBotFor(p,key); });
         if(!p.hasPlayedBefore()){Location spawn=readLocation("spawn");if(spawn!=null)Bukkit.getScheduler().runTask(this,()->p.teleport(spawn));}
     }
     @EventHandler public void onQuit(PlayerQuitEvent e){lastLocations.put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation().clone());saveData();}
