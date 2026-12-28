@@ -643,8 +643,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         ConfigurationSection businesses=data.getConfigurationSection("businesses");
         if(businesses!=null) for(String id:businesses.getKeys(false)) {
             String path="businesses."+id;
-            String entry="РЕЕСТР БИЗНЕСА: "+data.getString(path+".type","ИП")+"\\nНазвание: "+data.getString(path+".name","без названия")+"\\nВладелец: "+data.getString(path+".player",playerName(UUID.fromString(id)))+"\\nКуплено за: "+data.getInt(path+".price",0)+" алм.\\nЗарегистрировал: "+data.getString(path+".registeredBy","неизвестно")+"\\nДата: "+new Date(data.getLong(path+".registeredAt"))+"\\n";
-            ConfigurationSection franchises=data.getConfigurationSection(path+".franchises"); if(franchises!=null) for(String fid:franchises.getKeys(false)) entry+="Франшиза: "+data.getString(path+".franchises."+fid+".player",fid)+" — "+data.getInt(path+".franchises."+fid+".price")+" алм.\\n"; entry+="\\n";
+            String entry="РЕЕСТР БИЗНЕСА: "+data.getString(path+".type","ИП")+"\nНазвание: "+data.getString(path+".name","без названия")+"\nВладелец: "+data.getString(path+".player",playerName(UUID.fromString(id)))+"\nКуплено за: "+data.getInt(path+".price",0)+" алм.\nЗарегистрировал: "+data.getString(path+".registeredBy","неизвестно")+"\nДата: "+new Date(data.getLong(path+".registeredAt"))+"\n";
+            ConfigurationSection franchises=data.getConfigurationSection(path+".franchises"); if(franchises!=null) for(String fid:franchises.getKeys(false)) entry+="Франшиза: "+data.getString(path+".franchises."+fid+".player",fid)+" — "+data.getInt(path+".franchises."+fid+".price")+" алм.\n"; entry+="\n";
             if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
         }
         ConfigurationSection regionSection=data.getConfigurationSection("regions");
