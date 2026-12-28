@@ -47,6 +47,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Map<String, NPC> fakeBots = new LinkedHashMap<>();
     private final Map<UUID, TradeSession> activeTrades = new HashMap<>();
     private NamespacedKey treasuryKey;
+    private NamespacedKey applicationBoxKey;
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -57,12 +58,13 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             reloadConfig();
         }
         treasuryKey = new NamespacedKey(this, "treasury_barrel");
+        applicationBoxKey = new NamespacedKey(this, "application_box_barrel");
         dataFile = new File(getDataFolder(), "registry.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","житель","казна","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -170,6 +172,21 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
  }
  return usage(s,"/житель [талончик|заявление]");
 }
+        if(cmd.equals("ящикзаявлений")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
+            if(data.contains("applicationBox.location.world")) { msg(p,"Ящик заявлений уже установлен."); return true; }
+            ItemStack item=new ItemStack(Material.BARREL);
+            var meta=item.getItemMeta();
+            meta.displayName(Component.text("Почтовый ящик заявлений"));
+            meta.lore(List.of(Component.text("Принимает только книги и книги с пером"),Component.text("Сверху автоматически устанавливается воронка")));
+            meta.getPersistentDataContainer().set(applicationBoxKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
+            item.setItemMeta(meta);
+            Map<Integer,ItemStack> overflow=p.getInventory().addItem(item);
+            for(ItemStack extra:overflow.values()) p.getWorld().dropItemNaturally(p.getLocation(),extra);
+            msg(p,"Специальная бочка выдана. Поставь её там, где игроки будут сдавать заявления.");
+            return true;
+        }
         if(cmd.equals("казна")) {
             if(!admin(s)) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
@@ -808,6 +825,89 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             msg(e.getPlayer(),"Получено алмазов для казны: "+diamondsReceived+". Зачисление выполняется.");
         }
     }
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onApplicationBoxPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        ItemStack hand=e.getItemInHand();
+        if(!hand.hasItemMeta() || !hand.getItemMeta().getPersistentDataContainer().has(applicationBoxKey,org.bukkit.persistence.PersistentDataType.BYTE))return;
+        Block block=e.getBlockPlaced();
+        Block above=block.getRelative(0,1,0);
+        if(above.getType()!=Material.AIR) { e.setCancelled(true); msg(e.getPlayer(),"Над бочкой должно быть свободное место для воронки."); return; }
+        if(data.contains("applicationBox.location.world")) { e.setCancelled(true); msg(e.getPlayer(),"Ящик заявлений уже установлен."); return; }
+        Bukkit.getScheduler().runTask(this,()->{
+            if(block.getType()!=Material.BARREL)return;
+            above.setType(Material.HOPPER);
+            var hopperData=(org.bukkit.block.data.type.Hopper)above.getBlockData();
+            hopperData.setFacing(org.bukkit.block.BlockFace.DOWN);
+            above.setBlockData(hopperData);
+            data.set("applicationBox.location.world",block.getWorld().getName());
+            data.set("applicationBox.location.x",block.getX());
+            data.set("applicationBox.location.y",block.getY());
+            data.set("applicationBox.location.z",block.getZ());
+            saveData();
+            msg(e.getPlayer(),"Ящик заявлений установлен: воронка сверху, бочка снизу. Принимаются только книги.");
+        });
+    }
+    private boolean isApplicationBoxHopper(Inventory inv) {
+        Location at=inv.getLocation();
+        return at!=null && data.contains("applicationBox.location.world")
+            && at.getWorld()!=null && at.getWorld().getName().equals(data.getString("applicationBox.location.world"))
+            && at.getBlockX()==data.getInt("applicationBox.location.x")
+            && at.getBlockY()==data.getInt("applicationBox.location.y")+1
+            && at.getBlockZ()==data.getInt("applicationBox.location.z");
+    }
+    private boolean isApplicationBook(ItemStack item) {
+        return item!=null && (item.getType()==Material.WRITABLE_BOOK || item.getType()==Material.WRITTEN_BOOK || item.getType()==Material.BOOK);
+    }
+    private void alertApplicationSubmission(Player sender, ItemStack item) {
+        String kind=switch(item.getType()) {
+            case WRITABLE_BOOK -> "книгу и перо";
+            case WRITTEN_BOOK -> "подписанную книгу";
+            default -> "обычную книгу";
+        };
+        Component line=Component.text("[PrisonEconomy] Игрок "+sender.getName()+" отправил заявление ("+kind+").");
+        for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
+        msg(sender,"Заявление отправлено администраторам.");
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onApplicationBoxClick(InventoryClickEvent e) {
+        Inventory top=e.getView().getTopInventory();
+        if(!isApplicationBoxHopper(top))return;
+        ItemStack candidate=e.isShiftClick() ? e.getCurrentItem() : (e.getRawSlot()>=0 && e.getRawSlot()<top.getSize() ? e.getCursor() : null);
+        if(candidate!=null && candidate.getType()!=Material.AIR && !isApplicationBook(candidate)) {
+            e.setCancelled(true);
+            if(e.getWhoClicked() instanceof Player p) msg(p,"В ящик заявлений можно класть только книгу, подписанную книгу или книгу и перо.");
+            return;
+        }
+        if(candidate==null || !isApplicationBook(candidate) || !(e.getWhoClicked() instanceof Player player))return;
+        ItemStack submitted=candidate.clone();
+        Bukkit.getScheduler().runTask(this,()->{if(player.isOnline()) alertApplicationSubmission(player,submitted);});
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onApplicationBoxDrag(InventoryDragEvent e) {
+        Inventory top=e.getView().getTopInventory();
+        if(!isApplicationBoxHopper(top))return;
+        boolean hasBook=false;
+        for(var entry:e.getNewItems().entrySet()) if(entry.getKey()<top.getSize()) {
+            if(!isApplicationBook(entry.getValue())) {
+                e.setCancelled(true);
+                if(e.getWhoClicked() instanceof Player p) msg(p,"В ящик заявлений можно класть только книги, подписанные книги или книги и перо.");
+                return;
+            }
+            hasBook=true;
+        }
+        if(hasBook && e.getWhoClicked() instanceof Player player) {
+            ItemStack sample=e.getNewItems().values().stream().filter(this::isApplicationBook).findFirst().orElse(null);
+            if(sample!=null) {
+                ItemStack submitted=sample.clone();
+                Bukkit.getScheduler().runTask(this,()->{if(player.isOnline())alertApplicationSubmission(player,submitted);});
+            }
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onApplicationBoxHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent e) {
+        if(isApplicationBoxHopper(e.getSource()) && !isApplicationBook(e.getItem())) e.setCancelled(true);
+    }
+
     @EventHandler(priority=EventPriority.HIGHEST)
     public void onTreasuryPlace(org.bukkit.event.block.BlockPlaceEvent e) {
         ItemStack hand=e.getItemInHand();
