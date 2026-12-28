@@ -1,5 +1,6 @@
 package ru.prisoneconomy;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
