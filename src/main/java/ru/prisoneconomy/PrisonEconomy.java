@@ -226,8 +226,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(!admin(s)) return deny(s);
             String player; String amountText;
             if(cmd.equals("plus")) {
-                if(a.length!=3||!a[0].equalsIgnoreCase("set")||!a[1].equalsIgnoreCase("home")) return usage(s,"/plus set home <игрок> <количество>");
-                player=a[2]; amountText=a.length>3?a[3]:"";
+                if(a.length!=4||!a[0].equalsIgnoreCase("set")||!a[1].equalsIgnoreCase("home")) return usage(s,"/plus set home <игрок> <количество>");
+                player=a[2]; amountText=a[3];
             } else {
                 if(a.length!=2) return usage(s,"/plushome <игрок> <количество>");
                 player=a[0]; amountText=a[1];
