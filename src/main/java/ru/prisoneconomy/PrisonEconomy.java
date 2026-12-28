@@ -68,6 +68,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         loadRegions();
         loadFakeBots();
         Bukkit.getPluginManager().registerEvents(this, this);
+        // Retry queued treasury deposits after chunk loads and on server startup.
+        Bukkit.getScheduler().runTaskTimer(this, this::flushTreasuryPending, 20L, 20L);
         getLogger().info("PrisonEconomy enabled.");
     }
 
