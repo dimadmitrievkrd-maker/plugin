@@ -784,9 +784,9 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             default -> inventory.getType().name().toLowerCase(Locale.ROOT);
         };
     }
-    private void alertDiamondMine(Player miner, Location at, int amount) {
+    private void alertDiamondMine(Player miner, Location at) {
         String where=at.getWorld().getName()+" "+at.getBlockX()+", "+at.getBlockY()+", "+at.getBlockZ();
-        Component line=Component.text("[PrisonEconomy] Игрок "+miner.getName()+" добыл алмазную руду ("+amount+" алм.). Координаты: "+where);
+        Component line=Component.text("[PrisonEconomy] Игрок "+miner.getName()+" добыл алмазную руду. Координаты: "+where);
         for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
     }
     private void alertDiamondDeposit(Player player, Inventory inventory, int amount) {
@@ -801,7 +801,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     @EventHandler public void onDiamondOreBreak(org.bukkit.event.block.BlockBreakEvent e) {
         Material type=e.getBlock().getType();
-        if(type==Material.DIAMOND_ORE || type==Material.DEEPSLATE_DIAMOND_ORE) alertDiamondMine(e.getPlayer(),e.getBlock().getLocation(),1);
+        if(type==Material.DIAMOND_ORE || type==Material.DEEPSLATE_DIAMOND_ORE) alertDiamondMine(e.getPlayer(),e.getBlock().getLocation());
     }
     @EventHandler public void onDiamondInventoryClick(InventoryClickEvent e) {
         if(!(e.getWhoClicked() instanceof Player player)) return;
