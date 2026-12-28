@@ -9,6 +9,7 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
 import org.bukkit.event.*;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.ClickType;
@@ -732,6 +733,14 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @EventHandler public void onTreasuryHopperMove(org.bukkit.event.inventory.InventoryMoveItemEvent e) {
         if(!isTreasuryInventory(e.getSource()))return;
         Bukkit.getScheduler().runTask(this,this::flushTreasuryPending);
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onTreasuryOpen(InventoryOpenEvent e) {
+        if(!isTreasuryInventory(e.getInventory()))return;
+        if(!(e.getPlayer() instanceof Player player) || !admin(player)) {
+            e.setCancelled(true);
+            e.getPlayer().sendMessage(ChatColor.GOLD+"[PrisonEconomy] "+ChatColor.RESET+"Открывать казну могут только администраторы.");
+        }
     }
     @EventHandler public void onTreasuryManualTake(InventoryClickEvent e) {
         if(!isTreasuryInventory(e.getView().getTopInventory()))return;
