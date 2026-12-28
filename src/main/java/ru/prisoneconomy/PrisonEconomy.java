@@ -726,6 +726,38 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         saveData();
         flushTreasuryPending();
     }
+    @EventHandler
+    public void onSpecialVillagerClick(org.bukkit.event.player.PlayerInteractEntityEvent e) {
+        if(!(e.getRightClicked() instanceof org.bukkit.entity.Villager v))return;
+        Player p=e.getPlayer();
+        if(v.getScoreboardTags().contains("prisoneconomy_ticket_villager")) {
+            e.setCancelled(true); long now=System.currentTimeMillis(), next=data.getLong("tickets.cooldown."+p.getUniqueId(),0L);
+            if(now<next){msg(p,"Новый талончик можно получить через "+Math.max(1,(next-now+59999)/60000)+" мин.");return;}
+            String id; do{id=String.format(Locale.ROOT,"%08d",new Random().nextInt(100000000));}while(data.contains("tickets.active."+id));
+            String path="tickets.active."+id; data.set(path+".owner",p.getUniqueId().toString());data.set(path+".expires",now+3600000L);data.set("tickets.cooldown."+p.getUniqueId(),now+3600000L);
+            ItemStack ticket=new ItemStack(Material.PAPER); var meta=ticket.getItemMeta();meta.displayName(Component.text("Талон №"+id));
+            meta.lore(List.of(Component.text("Владелец: "+p.getName()),Component.text("Действителен 1 час"),Component.text("Для регистрации ИП/ООО и заявки на кредит")));
+            meta.getPersistentDataContainer().set(new NamespacedKey(this,"ticket_id"),org.bukkit.persistence.PersistentDataType.STRING,id);ticket.setItemMeta(meta);
+            giveBack(p,ticket);saveData();msg(p,"Твой талончик: "+id+". Действует 1 час, получить следующий можно через час.");return;
+        }
+        if(v.getScoreboardTags().contains("prisoneconomy_application_villager")) {
+            e.setCancelled(true); long now=System.currentTimeMillis(), next=data.getLong("applications.cooldown."+p.getUniqueId(),0L);
+            if(now<next){msg(p,"Книгу можно получить через "+Math.max(1,(next-now+59999)/60000)+" мин.");return;}
+            ItemStack book=new ItemStack(Material.WRITABLE_BOOK); var meta=(org.bukkit.inventory.meta.BookMeta)book.getItemMeta();
+            meta.setTitle("Заявление");meta.setAuthor(p.getName());meta.setPages(List.of("ЗАЯВЛЕНИЕ\n\nОт кого: "+p.getName()+"\n\nТекст заявления:\n\n"));
+            book.setItemMeta(meta);giveBack(p,book);data.set("applications.cooldown."+p.getUniqueId(),now+1200000L);saveData();
+            msg(p,"Выдана книга для заявления. Следующую можно получить через 20 минут.");return;
+        }
+    }
+
+    private UUID resolveTicketOwner(String token) {
+        String id=token.startsWith("талон:")?token.substring(6):token; String path="tickets.active."+id;
+        if(!id.matches("[0-9]{8}")||!data.contains(path))return null;
+        if(data.getLong(path+".expires")<System.currentTimeMillis()){data.set(path,null);saveData();return null;}
+        try{return UUID.fromString(data.getString(path+".owner"));}catch(Exception ex){return null;}
+    }
+    private void consumeTicket(String token) {String id=token.startsWith("талон:")?token.substring(6):token;data.set("tickets.active."+id,null);saveData();}
+
     @EventHandler(priority=EventPriority.MONITOR,ignoreCancelled=true)
     public void onCustomVillagerTrade(io.papermc.paper.event.player.PlayerTradeEvent e) {
         org.bukkit.entity.AbstractVillager villager=e.getMerchant();
