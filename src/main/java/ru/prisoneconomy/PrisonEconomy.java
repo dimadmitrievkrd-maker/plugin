@@ -42,6 +42,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Map<String, String> regionTypes = new HashMap<>();
     private final Map<UUID, Integer> extraHomes = new HashMap<>();
     private final Map<String, NPC> fakeBots = new LinkedHashMap<>();
+    private final Map<UUID, TradeSession> activeTrades = new HashMap<>();
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -148,6 +149,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         String cmd=c.getName().toLowerCase(Locale.ROOT);
 
+        if(cmd.equals("житель")) { if(!admin(s))return deny(s); if(!(s instanceof Player p)){msg(s,"Команда только в игре.");return true;} openVillagerSetup(p); return true; }
+        if(cmd.equals("трейд") || cmd.equals("trade")) { if(!(s instanceof Player p))return usage(s,"/трейд <ник>"); if(a.length!=1)return usage(s,"/трейд <ник>"); Player target=Bukkit.getPlayerExact(a[0]); if(target==null){msg(p,"Игрок должен быть онлайн.");return true;} if(target.equals(p)){msg(p,"Нельзя обмениваться с самим собой.");return true;} startTrade(p,target); return true; }
         if(cmd.equals("diamondtp")) {
             if(!admin(s)) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
@@ -615,6 +618,117 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         return true;
     }
 
+
+
+    private static final class TradeSession {
+        UUID one, two; Inventory inv; boolean oneOk=false, twoOk=false, finished=false;
+        TradeSession(UUID a, UUID b) { one=a; two=b; }
+    }
+    private static final class TradeHolder implements InventoryHolder {
+        final TradeSession session; TradeHolder(TradeSession s){session=s;}
+        public Inventory getInventory(){return session.inv;}
+    }
+    private static final class VillagerHolder implements InventoryHolder {
+        public Inventory getInventory(){return null;}
+    }
+    private void openVillagerSetup(Player p) {
+        Inventory inv=Bukkit.createInventory(new VillagerHolder(),9,Component.text("Создание жителя"));
+        inv.setItem(0,new ItemStack(Material.EMERALD));
+        inv.setItem(4,new ItemStack(Material.GOLD_INGOT));
+        ItemStack ok=new ItemStack(Material.LIME_DYE); var meta=ok.getItemMeta(); meta.displayName(Component.text("Создать жителя")); ok.setItemMeta(meta); inv.setItem(8,ok);
+        p.openInventory(inv);
+        msg(p,"Положи покупаемый предмет в слот 1, продаваемый — в слот 5. Нажми зелёный краситель.");
+    }
+    private void startTrade(Player a, Player b) {
+        if(a.equals(b)||activeTrades.containsKey(a.getUniqueId())||activeTrades.containsKey(b.getUniqueId())) { msg(a,"Один из игроков уже участвует в обмене."); return; }
+        TradeSession t=new TradeSession(a.getUniqueId(),b.getUniqueId());
+        t.inv=Bukkit.createInventory(new TradeHolder(t),54,Component.text("Обмен: "+a.getName()+" ↔ "+b.getName()));
+        ItemStack confirm=new ItemStack(Material.LIME_CONCRETE); var m=confirm.getItemMeta(); m.displayName(Component.text("Подтвердить обмен")); confirm.setItemMeta(m);
+        t.inv.setItem(22,confirm); t.inv.setItem(31,confirm.clone());
+        activeTrades.put(t.one,t); activeTrades.put(t.two,t);
+        a.openInventory(t.inv); b.openInventory(t.inv);
+        msg(a,"Обмен открыт. Твои слоты: 0–20."); msg(b,"Обмен открыт. Твои слоты: 33–53.");
+    }
+    private boolean restrictedTradeItem(ItemStack it, Player receiver) {
+        if(it==null)return false;
+        Material m=it.getType();
+        boolean restricted=m==Material.DIAMOND||m==Material.NETHERITE_INGOT||m==Material.IRON_INGOT||m==Material.GOLD_INGOT||m==Material.EMERALD;
+        if(!restricted)return false;
+        if(m==Material.DIAMOND && data.contains("businesses."+receiver.getUniqueId()+".type"))return false;
+        return true;
+    }
+    private void abortTrade(TradeSession t) {
+        if(t.finished)return; t.finished=true;
+        Player a=Bukkit.getPlayer(t.one), b=Bukkit.getPlayer(t.two);
+        for(int i=0;i<54;i++) {
+            if(i==22||i==31)continue;
+            ItemStack it=t.inv.getItem(i); if(it==null)continue;
+            Player owner=i<=20?a:(i>=33?b:null);
+            if(owner!=null) { var over=owner.getInventory().addItem(it.clone()); for(ItemStack x:over.values())owner.getWorld().dropItemNaturally(owner.getLocation(),x); }
+        }
+        activeTrades.remove(t.one); activeTrades.remove(t.two);
+        if(a!=null){a.closeInventory();msg(a,"Обмен отменён, предметы возвращены.");}
+        if(b!=null){b.closeInventory();msg(b,"Обмен отменён, предметы возвращены.");}
+    }
+    private void completeTrade(TradeSession t) {
+        Player a=Bukkit.getPlayer(t.one), b=Bukkit.getPlayer(t.two);
+        if(a==null||b==null){abortTrade(t);return;}
+        List<ItemStack> fromA=new ArrayList<>(), fromB=new ArrayList<>();
+        for(int i=0;i<=20;i++)if(t.inv.getItem(i)!=null)fromA.add(t.inv.getItem(i).clone());
+        for(int i=33;i<=53;i++)if(t.inv.getItem(i)!=null)fromB.add(t.inv.getItem(i).clone());
+        for(ItemStack it:fromA)if(restrictedTradeItem(it,b)){msg(a,"Игрок "+b.getName()+" не может получать этот предмет.");msg(b,"Обмен отменён: запрещённый предмет.");abortTrade(t);return;}
+        for(ItemStack it:fromB)if(restrictedTradeItem(it,a)){msg(b,"Игрок "+a.getName()+" не может получать этот предмет.");msg(a,"Обмен отменён: запрещённый предмет.");abortTrade(t);return;}
+        t.finished=true; t.inv.clear(); activeTrades.remove(t.one);activeTrades.remove(t.two);
+        for(ItemStack it:fromA){var over=b.getInventory().addItem(it);for(ItemStack x:over.values())b.getWorld().dropItemNaturally(b.getLocation(),x);}
+        for(ItemStack it:fromB){var over=a.getInventory().addItem(it);for(ItemStack x:over.values())a.getWorld().dropItemNaturally(a.getLocation(),x);}
+        a.closeInventory();b.closeInventory();msg(a,"Обмен завершён.");msg(b,"Обмен завершён.");
+    }
+    @EventHandler public void onTradeClick(InventoryClickEvent e) {
+        if(!(e.getView().getTopInventory().getHolder() instanceof TradeHolder h))return;
+        TradeSession t=h.session; if(t.finished){e.setCancelled(true);return;}
+        if(!(e.getWhoClicked() instanceof Player p)){e.setCancelled(true);return;}
+        int raw=e.getRawSlot(), slot=e.getSlot();
+        boolean first=p.getUniqueId().equals(t.one);
+        if(!first&&!p.getUniqueId().equals(t.two)){e.setCancelled(true);return;}
+        if(raw<0){e.setCancelled(true);return;}
+        if(raw>=54)return;
+        if(raw==22||raw==31||raw>=21&&raw<=32){e.setCancelled(true);if(raw==(first?22:31)){
+            if(first)t.oneOk=true;else t.twoOk=true;
+            msg(p,"Ты подтвердил обмен.");
+            if(t.oneOk&&t.twoOk)completeTrade(t);
+            else {Player other=Bukkit.getPlayer(first?t.two:t.one);if(other!=null)msg(other,"Второй игрок подтвердил обмен.");}
+        }return;}
+        boolean own=first?raw<=20:raw>=33;
+        if(!own){e.setCancelled(true);return;}
+        if(e.isShiftClick()||e.getClick().isKeyboardClick()||e.getClick()==ClickType.DOUBLE_CLICK){e.setCancelled(true);return;}
+        Bukkit.getScheduler().runTask(this,()->{if(!t.finished){t.oneOk=false;t.twoOk=false;}});
+    }
+    @EventHandler public void onTradeDrag(InventoryDragEvent e) {
+        if(!(e.getView().getTopInventory().getHolder() instanceof TradeHolder h))return;
+        boolean first=e.getWhoClicked().getUniqueId().equals(h.session.one);
+        for(int raw:e.getRawSlots())if(raw<54 && (raw>=21&&raw<=32 || (first?raw>20:raw<33))){e.setCancelled(true);return;}
+        Bukkit.getScheduler().runTask(this,()->{if(!h.session.finished){h.session.oneOk=false;h.session.twoOk=false;}});
+    }
+    @EventHandler public void onTradeClose(InventoryCloseEvent e) {
+        if(e.getView().getTopInventory().getHolder() instanceof TradeHolder h && !h.session.finished) abortTrade(h.session);
+    }
+    @EventHandler public void onVillagerSetupClick(InventoryClickEvent e) {
+        if(!(e.getView().getTopInventory().getHolder() instanceof VillagerHolder))return;
+        int raw=e.getRawSlot();
+        if(raw<0)return;
+        if(raw>=9){e.setCancelled(true);return;}
+        if(raw==8){e.setCancelled(true);
+            Player p=(Player)e.getWhoClicked(); ItemStack buy=e.getInventory().getItem(0), sell=e.getInventory().getItem(4);
+            if(buy==null||sell==null||buy.getType()==Material.AIR||sell.getType()==Material.AIR){msg(p,"Заполни оба слота предметами.");return;}
+            org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);
+            v.setAI(false);v.setAware(false);v.setCollidable(false);v.setInvulnerable(true);v.setPersistent(true);v.setRemoveWhenFarAway(false);v.setCanPickupItems(false);
+            v.setRecipes(List.of(new MerchantRecipe(sell.clone(),Integer.MAX_VALUE) {{ addIngredient(buy.clone()); }}));
+            e.getInventory().setItem(0,null);e.getInventory().setItem(4,null);p.closeInventory();msg(p,"Житель создан на твоих координатах.");
+        } else if(raw!=0&&raw!=4)e.setCancelled(true);
+    }
+    @EventHandler public void onTraderDamage(org.bukkit.event.entity.EntityDamageEvent e) {
+        if(e.getEntity() instanceof org.bukkit.entity.Villager v && v.isInvulnerable())e.setCancelled(true);
+    }
 
     private void loadFakeBots() {
         fakeBots.clear();
