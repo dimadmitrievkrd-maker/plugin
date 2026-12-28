@@ -532,11 +532,16 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private boolean canBuild(Player player,Location at) {
         ConfigurationSection sec=data.getConfigurationSection("regions");if(sec==null)return true;
         String uuid=player.getUniqueId().toString();
-        for(String name:sec.getKeys(false)){String path="regions."+name;Location[] corners=dataRegion(name);
-            if(corners==null||!inside(at,corners))continue;
-            String type=data.getString(path+".type","region"),owner=data.getString(path+".owner","");
-            if(type.equals("city")){if(owner.equals(uuid))return true;return false;}
-            if(type.equals("house")){if(owner.equals(uuid))return true;String city=data.getString(path+".city","");return !city.isEmpty()&&uuid.equals(data.getString("regions."+city+".owner"));}
+        // House permissions take priority over the surrounding city region.
+        for(String name:sec.getKeys(false)){String path="regions."+name;if(!data.getString(path+".type","").equals("house"))continue;
+            Location[] corners=dataRegion(name);if(corners==null||!inside(at,corners))continue;
+            if(uuid.equals(data.getString(path+".owner")))return true;
+            String city=data.getString(path+".city","");
+            return !city.isEmpty()&&uuid.equals(data.getString("regions."+city+".owner"));
+        }
+        // Outside a house, the city owner controls the city; other players cannot build there.
+        for(String name:sec.getKeys(false)){String path="regions."+name;if(!data.getString(path+".type","").equals("city"))continue;
+            Location[] corners=dataRegion(name);if(corners!=null&&inside(at,corners))return uuid.equals(data.getString(path+".owner"));
         }return true;
     }
     private void loadRegions() {
