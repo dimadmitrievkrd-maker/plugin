@@ -703,6 +703,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             String path="franchiseOffers."+a[0];
             if(!data.getString(path+".status","").equals("pending") || !p.getUniqueId().toString().equals(data.getString(path+".target"))){msg(s,"Предложение не найдено или адресовано другому игроку.");return true;}
             if(cmd.equals("отклонитьфраншизу")){data.set(path+".status","declined");saveData();msg(p,"Франшиза отклонена.");return true;}
+            if(cmd.equals("принятьфраншизу") && !data.getString("businesses."+p.getUniqueId()+".type","").equals("ИП")){msg(p,"Купить франшизу можно только при наличии зарегистрированного ИП.");return true;}
             int price=data.getInt(path+".price");
             if(diamonds(p)<price){msg(p,"Недостаточно алмазов.");return true;}
             if(!takeDiamonds(p,price)){msg(p,"Не удалось списать алмазы.");return true;}
