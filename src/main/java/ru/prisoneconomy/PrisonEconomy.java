@@ -52,7 +52,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","bot")) {
+        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -184,7 +184,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
         if(cmd.equals("create")) {
             if(!admin(s)) return deny(s);
-            if(!(s instanceof Player p) || a.length<1 || a.length>3) return usage(s,"/create <имя> [region|city] [владелец]");
+            if(!(s instanceof Player p) || a.length<1 || a.length>4) return usage(s,"/create <id> [region|city] [владелец] [название]");
             Location one=pos1.get(p.getUniqueId()), two=pos2.get(p.getUniqueId());
             if(one==null||two==null||one.getWorld()!=two.getWorld()){msg(s,"Сначала выдели обе точки: /pos 1 и /pos 2.");return true;}
             String name=a[0].toLowerCase(Locale.ROOT);
@@ -192,7 +192,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             String type=a.length>=2?a[1].toLowerCase(Locale.ROOT):"region";
             if(!Set.of("house","city","region").contains(type)){msg(s,"Тип: house, city или region.");return true;}
             if(data.contains("regions."+name)){msg(s,"Регион с таким именем уже существует.");return true;}
-            if(type.equals("city") && a.length!=3){msg(s,"Для города укажи владельца: /create <имя> city <ник>.");return true;}
+            if(type.equals("city") && a.length<3){msg(s,"Для города укажи владельца: /create <id> city <ник> [название].");return true;}
             if(type.equals("city") && a.length==3 && !a[2].matches("[A-Za-z0-9_]{3,16}")){msg(s,"Неверный ник владельца.");return true;}
             String owner=type.equals("city")?Bukkit.getOfflinePlayer(a[2]).getUniqueId().toString():p.getUniqueId().toString();
             String base="regions."+name;
@@ -200,8 +200,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             data.set(base+".x1",Math.min(one.getBlockX(),two.getBlockX())); data.set(base+".x2",Math.max(one.getBlockX(),two.getBlockX()));
             data.set(base+".y1",Math.min(one.getBlockY(),two.getBlockY())); data.set(base+".y2",Math.max(one.getBlockY(),two.getBlockY()));
             data.set(base+".z1",Math.min(one.getBlockZ(),two.getBlockZ())); data.set(base+".z2",Math.max(one.getBlockZ(),two.getBlockZ()));
-            data.set(base+".type",type); data.set(base+".owner",owner); data.set(base+".pvp",false); loadRegions(); saveData();
-            msg(s,"Регион "+name+" создан. "+(type.equals("city")?"Владелец: "+a[2]+". ":"")+"PvP выключено."); return true;
+            data.set(base+".type",type); data.set(base+".owner",owner); data.set(base+".displayName",a.length>=4?a[3]:name); data.set(base+".pvp",false); loadRegions(); saveData();
+            msg(s,"Регион "+name+" создан. Название: "+data.getString(base+".displayName",name)+". "+(type.equals("city")?"Владелец: "+a[2]+". ":"")+"PvP выключено."); return true;
         }
         if(cmd.equals("pvp")) {
             if(!admin(s)) return deny(s);
@@ -436,19 +436,81 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
         if(cmd.equals("ип") || cmd.equals("ооо")) {
             if(!admin(s)) return deny(s);
-            if(a.length!=1) return usage(s,"/"+cmd+" <ник>");
+            if(a.length<2 || a.length>3) return usage(s,"/"+cmd+" <ник> <название> [цена_в_алмазах]");
             OfflinePlayer target=Bukkit.getOfflinePlayer(a[0]);
             if(target.getName()==null) { msg(s,"Игрок не найден. Он должен хотя бы раз заходить на сервер."); return true; }
-            String path="businesses."+target.getUniqueId();
-            data.set(path+".type",cmd.toUpperCase(Locale.ROOT));
-            data.set(path+".player",target.getName());
-            data.set(path+".registeredBy",s.getName());
-            data.set(path+".registeredAt",System.currentTimeMillis());
-            saveData();
-            msg(s,"Игрок "+target.getName()+" зарегистрирован как "+cmd.toUpperCase(Locale.ROOT)+".");
+            String businessName=a[1].replace('_',' ');
+            int price=0;
+            try { if(a.length==3) price=Integer.parseInt(a[2]); if(price<0||price>1000000) throw new NumberFormatException(); }
+            catch(Exception ex){msg(s,"Цена должна быть от 0 до 1000000 алмазов.");return true;}
+            String path="businessOffers."+UUID.randomUUID().toString().substring(0,8);
+            data.set(path+".type",cmd.equals("ип")?"ИП":"ООО"); data.set(path+".target",target.getUniqueId().toString());
+            data.set(path+".name",businessName); data.set(path+".price",price); data.set(path+".offeredBy",s.getName());
+            data.set(path+".status","pending"); data.set(path+".created",System.currentTimeMillis()); saveData();
+            String id=path.substring("businessOffers.".length());
+            msg(s,"Предложение #"+id+" отправлено "+target.getName()+".");
+            if(target.isOnline()) msg(target.getPlayer(),"Тебе предложили регистрацию "+data.getString(path+".type")+" «"+businessName+"» за "+price+" алм. /принятьбизнес "+id+" или /отклонитьбизнес "+id);
+            else msg(s,"Игрок должен зайти, чтобы увидеть предложение и принять его.");
             return true;
         }
-        if(cmd.equals("ipoooreg")){if(!admin(s))return deny(s);return usage(s,"/ип <ник> или /ооо <ник>");}
+        if(cmd.equals("принятьбизнес") || cmd.equals("отклонитьбизнес")) {
+            if(!(s instanceof Player p) || a.length!=1) return usage(s,"/"+cmd+" <ID>");
+            String path="businessOffers."+a[0];
+            if(!data.getString(path+".status","").equals("pending") || !p.getUniqueId().toString().equals(data.getString(path+".target"))) {msg(s,"Предложение не найдено или адресовано не тебе.");return true;}
+            if(cmd.equals("отклонитьбизнес")){data.set(path+".status","declined");saveData();msg(p,"Предложение отклонено.");return true;}
+            int price=data.getInt(path+".price");
+            if(diamonds(p)<price){msg(p,"Недостаточно алмазов.");return true;}
+            if(!takeDiamonds(p,price)){msg(p,"Не удалось списать алмазы.");return true;}
+            String key="businesses."+p.getUniqueId();
+            data.set(key+".type",data.getString(path+".type")); data.set(key+".player",p.getName());
+            data.set(key+".name",data.getString(path+".name")); data.set(key+".registeredBy",data.getString(path+".offeredBy"));
+            data.set(key+".price",price); data.set(key+".registeredAt",System.currentTimeMillis());
+            data.set(path+".status","accepted"); data.set(path+".acceptedAt",System.currentTimeMillis()); saveData();
+            msg(p,"Зарегистрировано: "+data.getString(key+".type")+" «"+data.getString(key+".name")+"». Оплачено: "+price+" алм.");
+            return true;
+        }
+        if(cmd.equals("забратьбизнес")) {
+            if(!admin(s)) return deny(s);
+            if(a.length!=1)return usage(s,"/забратьбизнес <ник>");
+            OfflinePlayer target=Bukkit.getOfflinePlayer(a[0]);
+            String key="businesses."+target.getUniqueId();
+            if(!data.contains(key+".type")){msg(s,"У игрока нет зарегистрированного бизнеса.");return true;}
+            data.set(key,null); saveData(); msg(s,"Бизнес игрока "+a[0]+" аннулирован администратором."); return true;
+        }
+        if(cmd.equals("франшиза")) {
+            if(!(s instanceof Player owner) || a.length!=2)return usage(s,"/франшиза <ник> <цена>");
+            String ownerKey="businesses."+owner.getUniqueId();
+            if(!data.getString(ownerKey+".type","").equals("ООО")){msg(owner,"Выдавать франшизу может только владелец ООО.");return true;}
+            Player target=Bukkit.getPlayerExact(a[0]);
+            if(target==null || target.equals(owner)){msg(owner,"Укажи другого игрока, который сейчас онлайн.");return true;}
+            int price; try{price=Integer.parseInt(a[1]);if(price<1||price>1000000)throw new NumberFormatException();}catch(Exception ex){msg(owner,"Цена должна быть от 1 до 1000000 алмазов.");return true;}
+            String id=UUID.randomUUID().toString().substring(0,8), path="franchiseOffers."+id;
+            data.set(path+".company",owner.getUniqueId().toString()); data.set(path+".target",target.getUniqueId().toString());
+            data.set(path+".companyName",data.getString(ownerKey+".name","ООО")); data.set(path+".price",price);
+            data.set(path+".status","pending"); data.set(path+".created",System.currentTimeMillis()); saveData();
+            msg(owner,"Предложение франшизы #"+id+" отправлено "+target.getName()+".");
+            msg(target,"Тебе предложена франшиза ООО «"+data.getString(ownerKey+".name","ООО")+"» за "+price+" алм. /принятьфраншизу "+id+" или /отклонитьфраншизу "+id);
+            return true;
+        }
+        if(cmd.equals("принятьфраншизу") || cmd.equals("отклонитьфраншизу")) {
+            if(!(s instanceof Player p) || a.length!=1)return usage(s,"/"+cmd+" <ID>");
+            String path="franchiseOffers."+a[0];
+            if(!data.getString(path+".status","").equals("pending") || !p.getUniqueId().toString().equals(data.getString(path+".target"))){msg(s,"Предложение не найдено или адресовано другому игроку.");return true;}
+            if(cmd.equals("отклонитьфраншизу")){data.set(path+".status","declined");saveData();msg(p,"Франшиза отклонена.");return true;}
+            int price=data.getInt(path+".price");
+            if(diamonds(p)<price){msg(p,"Недостаточно алмазов.");return true;}
+            if(!takeDiamonds(p,price)){msg(p,"Не удалось списать алмазы.");return true;}
+            UUID company=UUID.fromString(data.getString(path+".company"));
+            Player companyOwner=Bukkit.getPlayer(company);
+            if(companyOwner==null || !data.getString("businesses."+company+".type","").equals("ООО")){giveDiamonds(p,price);msg(p,"ООО больше не зарегистрировано или владелец вышел. Алмазы возвращены.");return true;}
+            String fr="businesses."+company+".franchises."+p.getUniqueId();
+            data.set(fr+".player",p.getName());data.set(fr+".price",price);data.set(fr+".grantedAt",System.currentTimeMillis());
+            data.set(path+".status","accepted");data.set(path+".acceptedAt",System.currentTimeMillis());saveData();
+            giveDiamonds(companyOwner,price);
+            msg(p,"Франшиза ООО «"+data.getString(path+".companyName")+"» оформлена. Ты не становишься владельцем ООО.");
+            msg(companyOwner,p.getName()+" купил франшизу за "+price+" алм."); return true;
+        }
+        if(cmd.equals("ipoooreg")){if(!admin(s))return deny(s);return usage(s,"/ип <ник> <название> [цена] или /ооо <ник> <название> [цена]");}
         if(cmd.equals("diamondlist")){if(!admin(s))return deny(s);scanLoadedContainers(s);return true;}
         return true;
     }
@@ -580,13 +642,13 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         ConfigurationSection businesses=data.getConfigurationSection("businesses");
         if(businesses!=null) for(String id:businesses.getKeys(false)) {
             String path="businesses."+id;
-            String entry="РЕЕСТР БИЗНЕСА: "+data.getString(path+".type","ИП")+"\\nВладелец: "+data.getString(path+".player",playerName(UUID.fromString(id)))+"\\nЗарегистрировал: "+data.getString(path+".registeredBy","неизвестно")+"\\nДата: "+new Date(data.getLong(path+".registeredAt"))+"\\n\\n";
+            String entry="РЕЕСТР БИЗНЕСА: "+data.getString(path+".type","ИП")+"\\nНазвание: "+data.getString(path+".name","без названия")+"\\nВладелец: "+data.getString(path+".player",playerName(UUID.fromString(id)))+"\\nКуплено за: "+data.getInt(path+".price",0)+" алм.\\nЗарегистрировал: "+data.getString(path+".registeredBy","неизвестно")+"\\nДата: "+new Date(data.getLong(path+".registeredAt"))+"\\n";\n            ConfigurationSection franchises=data.getConfigurationSection(path+".franchises"); if(franchises!=null) for(String fid:franchises.getKeys(false)) entry+="Франшиза: "+data.getString(path+".franchises."+fid+".player",fid)+" — "+data.getInt(path+".franchises."+fid+".price")+" алм.\\n"; entry+="\\n";
             if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
         }
         ConfigurationSection regionSection=data.getConfigurationSection("regions");
         if(regionSection!=null) for(String name:regionSection.getKeys(false)) {
             String path="regions."+name;
-            String entry="ЗЕМЕЛЬНЫЙ УЧАСТОК: "+name+"\nТип: "+data.getString(path+".type","region")+"\nМир: "+data.getString(path+".world")+"\nPvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено")+"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")+", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")+", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\n\n";
+            String entry="ЗЕМЕЛЬНЫЙ УЧАСТОК: "+name+"\nНазвание: "+data.getString(path+".displayName",name)+"\nТип: "+data.getString(path+".type","region")+"\nМир: "+data.getString(path+".world")+"\nPvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено")+"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")+", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")+", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\n\n";
             if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
         }
         pages.add(page.toString());
