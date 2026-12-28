@@ -656,7 +656,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             String city=data.getString(path+".city","");
             return !city.isEmpty()&&uuid.equals(data.getString("regions."+city+".owner"));
         }
-        // Outside a house, the city owner controls the city; other players cannot build there.
+        // A private region (created with /create rg) blocks all non-OP building.
+        for(String name:sec.getKeys(false)){String path="regions."+name;if(!data.getString(path+".type","").equals("region"))continue;
+            Location[] corners=dataRegion(name);if(corners!=null&&inside(at,corners))return false;
+        }
+        // Outside a house/private region, the city owner controls the city.
         for(String name:sec.getKeys(false)){String path="regions."+name;if(!data.getString(path+".type","").equals("city"))continue;
             Location[] corners=dataRegion(name);if(corners!=null&&inside(at,corners))return uuid.equals(data.getString(path+".owner"));
         }return true;
