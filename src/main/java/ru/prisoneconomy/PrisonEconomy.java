@@ -45,7 +45,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","spawn","tpa","tpaccept","tpdeny","sethome","home","plushome","plus")) {
+        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","spawn","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -290,7 +290,21 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(cmd.equals("палка")){if(s instanceof Player p){ItemStack stick=new ItemStack(Material.STICK);var meta=stick.getItemMeta();meta.setDisplayName(ChatColor.GOLD+"Проверка реестра земель");meta.setLore(List.of("Специальный инструмент реестра"));stick.setItemMeta(meta);p.getInventory().addItem(stick);msg(p,"Палка выдана.");}return true;}
 
 
-        if(cmd.equals("ipoooreg")){if(!admin(s))return deny(s);msg(s,"Регистрация ИП/ООО пока требует отдельного формата данных.");return true;}
+        if(cmd.equals("ип") || cmd.equals("ооо")) {
+            if(!admin(s)) return deny(s);
+            if(a.length!=1) return usage(s,"/"+cmd+" <ник>");
+            OfflinePlayer target=Bukkit.getOfflinePlayer(a[0]);
+            if(target.getName()==null) { msg(s,"Игрок не найден. Он должен хотя бы раз заходить на сервер."); return true; }
+            String path="businesses."+target.getUniqueId();
+            data.set(path+".type",cmd.toUpperCase(Locale.ROOT));
+            data.set(path+".player",target.getName());
+            data.set(path+".registeredBy",s.getName());
+            data.set(path+".registeredAt",System.currentTimeMillis());
+            saveData();
+            msg(s,"Игрок "+target.getName()+" зарегистрирован как "+cmd.toUpperCase(Locale.ROOT)+".");
+            return true;
+        }
+        if(cmd.equals("ipoooreg")){if(!admin(s))return deny(s);return usage(s,"/ип <ник> или /ооо <ник>");}
         if(cmd.equals("diamondlist")){if(!admin(s))return deny(s);scanLoadedContainers(s);return true;}
         return true;
     }
@@ -329,6 +343,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             String path=loanPath(id);UUID lender=UUID.fromString(data.getString(path+".lender"));UUID borrower=UUID.fromString(data.getString(path+".borrower"));
             String entry="ДОГОВОР "+data.getString(path+".type")+"\nКредитор: "+playerName(lender)+"\nДолжник: "+playerName(borrower)+"\nВыдано: "+data.getInt(path+".amount")+" алм.\nСтавка: "+data.getDouble(path+".percent")+"% каждые "+data.getString(path+".intervalLabel","1d")+"\nНачислено периодов: "+(data.getLong(path+".accepted")<=0?0:Math.max(0,(System.currentTimeMillis()-data.getLong(path+".accepted"))/Math.max(1,data.getLong(path+".intervalMillis",86400000L))))+"\nК возврату сейчас: "+(long)owed(id)+" алм.\nСрок: "+(data.getLong(path+".due")<=0?"после принятия":new Date(data.getLong(path+".due")))+"\nСтатус: "+status(id)+"\n\n";
             if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();}page.append(entry);
+        }
+        ConfigurationSection businesses=data.getConfigurationSection("businesses");
+        if(businesses!=null) for(String id:businesses.getKeys(false)) {
+            String path="businesses."+id;
+            String entry="РЕЕСТР БИЗНЕСА: "+data.getString(path+".type","ИП")+"\\nВладелец: "+data.getString(path+".player",playerName(UUID.fromString(id)))+"\\nЗарегистрировал: "+data.getString(path+".registeredBy","неизвестно")+"\\nДата: "+new Date(data.getLong(path+".registeredAt"))+"\\n\\n";
+            if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
         }
         ConfigurationSection regionSection=data.getConfigurationSection("regions");
         if(regionSection!=null) for(String name:regionSection.getKeys(false)) {
