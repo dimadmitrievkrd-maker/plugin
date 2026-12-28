@@ -56,8 +56,8 @@ commands:
     description: Register selected land or admin shop subregion
     usage: /create <id> [region|city] [владелец] [название] or /create shop <id>
   shopadd:
-    description: Give a player access to an admin-created shop
-    usage: /shopadd <магазин> <ник> <время: 1h|7d>
+    description: Rent an admin-created shop to a player for a duration and diamond fee
+    usage: /shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]
   diamondlist:
     description: Scan loaded containers for diamonds
   diamondtp:
