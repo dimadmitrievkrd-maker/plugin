@@ -57,7 +57,7 @@ commands:
     usage: /create <id> [region|city] [владелец] [название] or /create shop <id>
   shopadd:
     description: Give a player access to an admin-created shop
-    usage: /shopadd <магазин> <ник>
+    usage: /shopadd <магазин> <ник> <время: 1h|7d>
   diamondlist:
     description: Scan loaded containers for diamonds
   diamondtp:
