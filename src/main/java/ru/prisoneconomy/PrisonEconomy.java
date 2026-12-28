@@ -25,6 +25,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Map<UUID, UUID> pendingOffer = new HashMap<>();
     private final Map<UUID, Location> pos1 = new HashMap<>(), pos2 = new HashMap<>();
     private final Set<UUID> creditors = new HashSet<>();
+    private final Map<UUID, UUID> pendingTpa = new HashMap<>();
+    private final Map<UUID, Long> tpaExpiry = new HashMap<>();
+    private final Map<UUID, Location> firstPos = new HashMap<>(), secondPos = new HashMap<>();
+    private final Map<String, Location[]> regions = new HashMap<>();
+    private final Map<String, String> regionTypes = new HashMap<>();
+    private final Map<UUID, Integer> extraHomes = new HashMap<>();
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -39,10 +45,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg")) {
+        for (String cmd : List.of("kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","spawn","tpa","tpaccept","tpdeny","sethome","home","plushome","plus")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
+        loadRegions();
         Bukkit.getPluginManager().registerEvents(this, this);
         getLogger().info("PrisonEconomy enabled.");
     }
@@ -128,6 +135,110 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         String cmd=c.getName().toLowerCase(Locale.ROOT);
+        if(cmd.equals("pos")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p) || a.length!=1 || !(a[0].equals("1")||a[0].equals("2"))) return usage(s,"/pos <1|2>");
+            (a[0].equals("1")?pos1:pos2).put(p.getUniqueId(),p.getLocation().getBlock().getLocation());
+            msg(p,"Точка "+a[0]+" установлена."); return true;
+        }
+        if(cmd.equals("create")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p) || a.length<1 || a.length>2) return usage(s,"/create <имя> [house|city]");
+            Location one=pos1.get(p.getUniqueId()), two=pos2.get(p.getUniqueId());
+            if(one==null||two==null||one.getWorld()!=two.getWorld()){msg(s,"Сначала выдели обе точки в одном мире: /pos1 и /pos2.");return true;}
+            String name=a[0].toLowerCase(Locale.ROOT);
+            if(!name.matches("[a-z0-9_-]{1,32}")){msg(s,"Имя: латиница, цифры, _ или -.");return true;}
+            String type=a.length==2?a[1].toLowerCase(Locale.ROOT):"region";
+            if(!Set.of("house","city","region").contains(type)){msg(s,"Тип: house, city или region.");return true;}
+            String base="regions."+name;
+            data.set(base+".world",one.getWorld().getName());
+            data.set(base+".x1",Math.min(one.getBlockX(),two.getBlockX())); data.set(base+".x2",Math.max(one.getBlockX(),two.getBlockX()));
+            data.set(base+".y1",Math.min(one.getBlockY(),two.getBlockY())); data.set(base+".y2",Math.max(one.getBlockY(),two.getBlockY()));
+            data.set(base+".z1",Math.min(one.getBlockZ(),two.getBlockZ())); data.set(base+".z2",Math.max(one.getBlockZ(),two.getBlockZ()));
+            data.set(base+".type",type); data.set(base+".pvp",false); loadRegions(); saveData();
+            msg(s,"Регион "+name+" создан. PvP выключено."); return true;
+        }
+        if(cmd.equals("pvp")) {
+            if(!admin(s)) return deny(s);
+            if(a.length!=2 || !(a[1].equalsIgnoreCase("enable")||a[1].equalsIgnoreCase("disable"))) return usage(s,"/pvp <регион> <enable|disable>");
+            String key="regions."+a[0].toLowerCase(Locale.ROOT);
+            if(!data.contains(key)){msg(s,"Регион не найден.");return true;}
+            data.set(key+".pvp",a[1].equalsIgnoreCase("enable")); saveData(); loadRegions();
+            msg(s,"PvP в регионе "+a[0]+": "+(a[1].equalsIgnoreCase("enable")?"включено":"выключено")+"."); return true;
+        }
+        if(cmd.equals("set") && a.length==2 && a[0].equalsIgnoreCase("spawn") && a[1].equalsIgnoreCase("point")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) return true;
+            saveLocation("spawn",p.getLocation()); msg(p,"Точка спавна установлена."); return true;
+        }
+        if(cmd.equals("setspawnpoint")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) return true;
+            saveLocation("spawn",p.getLocation()); msg(p,"Точка спавна установлена."); return true;
+        }
+        if(cmd.equals("spawn")) {
+            if(!(s instanceof Player p)) return true;
+            Location spawn=readLocation("spawn"); if(spawn==null){msg(p,"Спавн ещё не настроен.");return true;}
+            p.teleport(spawn); msg(p,"Телепортация на спавн."); return true;
+        }
+        if(cmd.equals("tpa")) {
+            if(!(s instanceof Player p)) return true;
+            if(a.length!=1) return usage(s,"/tpa <ник>");
+            Player target=Bukkit.getPlayerExact(a[0]);
+            if(target==null){msg(p,"Игрок не найден или не в сети.");return true;}
+            if(target.equals(p)){msg(p,"Нельзя отправить запрос самому себе.");return true;}
+            pendingTpa.put(target.getUniqueId(),p.getUniqueId()); tpaExpiry.put(target.getUniqueId(),System.currentTimeMillis()+60000L);
+            msg(p,"Запрос на телепортацию отправлен игроку "+target.getName()+".");
+            net.kyori.adventure.text.Component line=net.kyori.adventure.text.Component.text(p.getName()+" хочет телепортироваться к вам. ");
+            target.sendMessage(line.append(net.kyori.adventure.text.Component.text("[ПРИНЯТЬ]").color(net.kyori.adventure.text.format.NamedTextColor.GREEN).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tpaccept "+p.getName())).hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(net.kyori.adventure.text.Component.text("Принять запрос"))))
+                .append(net.kyori.adventure.text.Component.text(" "))
+                .append(net.kyori.adventure.text.Component.text("[ОТКЛОНИТЬ]").color(net.kyori.adventure.text.format.NamedTextColor.RED).clickEvent(net.kyori.adventure.text.event.ClickEvent.runCommand("/tpdeny "+p.getName())).hoverEvent(net.kyori.adventure.text.event.HoverEvent.showText(net.kyori.adventure.text.Component.text("Отклонить запрос")))));
+            return true;
+        }
+        if(cmd.equals("tpaccept") || cmd.equals("tpdeny")) {
+            if(!(s instanceof Player target)) return true;
+            UUID from=pendingTpa.get(target.getUniqueId());
+            if(from==null || System.currentTimeMillis()>tpaExpiry.getOrDefault(target.getUniqueId(),0L)){pendingTpa.remove(target.getUniqueId());tpaExpiry.remove(target.getUniqueId());msg(target,"Запросов на телепортацию нет или он истёк.");return true;}
+            Player requester=Bukkit.getPlayer(from);
+            pendingTpa.remove(target.getUniqueId());tpaExpiry.remove(target.getUniqueId());
+            if(cmd.equals("tpdeny")){msg(target,"Запрос отклонён.");if(requester!=null)msg(requester,target.getName()+" отклонил запрос.");return true;}
+            if(requester==null){msg(target,"Игрок уже вышел.");return true;}
+            requester.teleport(target.getLocation()); msg(requester,"Телепортация выполнена.");msg(target,"Запрос принят.");return true;
+        }
+        if(cmd.equals("sethome")) {
+            if(!(s instanceof Player p)) return true;
+            String name=a.length==0?"home":a[0].toLowerCase(Locale.ROOT);
+            if(!name.matches("[a-z0-9_-]{1,24}")){msg(p,"Имя дома: латиница, цифры, _ или -.");return true;}
+            String base="homes."+p.getUniqueId()+"."+name;
+            int count=data.getConfigurationSection("homes."+p.getUniqueId())==null?0:data.getConfigurationSection("homes."+p.getUniqueId()).getKeys(false).size();
+            int max=admin(p)?Integer.MAX_VALUE:2+data.getInt("home-bonus."+p.getUniqueId(),0);
+            if(!data.contains(base)&&count>=max){msg(p,"Лимит домов: "+max+".");return true;}
+            saveLocation(base,p.getLocation()); msg(p,"Дом '"+name+"' сохранён.");return true;
+        }
+        if(cmd.equals("home")) {
+            if(!(s instanceof Player p)) return true;
+            String name=a.length==0?"home":a[0].toLowerCase(Locale.ROOT);
+            Location home=readLocation("homes."+p.getUniqueId()+"."+name);
+            if(home==null){msg(p,"Дом не найден.");return true;}
+            p.teleport(home);msg(p,"Телепортация домой.");return true;
+        }
+        if(cmd.equals("plushome") || cmd.equals("plus")) {
+            if(!admin(s)) return deny(s);
+            String player; String amountText;
+            if(cmd.equals("plus")) {
+                if(a.length!=3||!a[0].equalsIgnoreCase("set")||!a[1].equalsIgnoreCase("home")) return usage(s,"/plus set home <игрок> <количество>");
+                player=a[2]; amountText=a.length>3?a[3]:"";
+            } else {
+                if(a.length!=2) return usage(s,"/plushome <игрок> <количество>");
+                player=a[0]; amountText=a[1];
+            }
+            if(amountText.isEmpty()){msg(s,"Укажи количество: /plushome <игрок> <количество> или /plus set home <игрок> <количество>.");return true;}
+            OfflinePlayer target=Bukkit.getOfflinePlayer(player);
+            if(target.getName()==null){msg(s,"Игрок не найден.");return true;}
+            try{int n=Integer.parseInt(amountText);if(n<1||n>1000)throw new NumberFormatException();String k="home-bonus."+target.getUniqueId();data.set(k,data.getInt(k)+n);saveData();msg(s,"Игроку "+target.getName()+" добавлено домов: "+n+".");}
+            catch(Exception ex){msg(s,"Количество должно быть от 1 до 1000.");}
+            return true;
+        }
         if(cmd.equals("taxrate")){
             if(!admin(s))return deny(s);
             if(a.length!=1)return usage(s,"/taxrate <процент>");
@@ -177,11 +288,38 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(cmd.equals("jail")){if(!admin(s))return deny(s);if(a.length!=1)return usage(s,"/jail <игрок>");Player t=Bukkit.getPlayerExact(a[0]);if(t==null){msg(s,"Игрок не найден.");return true;}jailed.add(t.getUniqueId());t.setGameMode(GameMode.ADVENTURE);t.sendMessage("Вы заключены в тюрьму.");saveData();msg(s,"Игрок заключён.");return true;}
         if(cmd.equals("unjail")){if(!admin(s))return deny(s);if(a.length!=1)return usage(s,"/unjail <игрок>");Player t=Bukkit.getPlayerExact(a[0]);if(t!=null){jailed.remove(t.getUniqueId());t.sendMessage("Вы освобождены.");saveData();}return true;}
         if(cmd.equals("палка")){if(s instanceof Player p){ItemStack stick=new ItemStack(Material.STICK);var meta=stick.getItemMeta();meta.setDisplayName(ChatColor.GOLD+"Проверка реестра земель");meta.setLore(List.of("Специальный инструмент реестра"));stick.setItemMeta(meta);p.getInventory().addItem(stick);msg(p,"Палка выдана.");}return true;}
-        if(cmd.equals("pos1")||cmd.equals("pos2")){if(!admin(s))return deny(s);if(!(s instanceof Player p))return true;(cmd.equals("pos1")?pos1:pos2).put(p.getUniqueId(),p.getLocation().getBlock().getLocation());msg(p,cmd+" установлена.");return true;}
-        if(cmd.equals("create")){if(!admin(s))return deny(s);msg(s,"Регистрация земель будет добавлена следующим этапом.");return true;}
-        if(cmd.equals("ipoooreg")){if(!admin(s))return deny(s);msg(s,"Регистрация ИП/ООО будет добавлена следующим этапом.");return true;}
+
+
+        if(cmd.equals("ipoooreg")){if(!admin(s))return deny(s);msg(s,"Регистрация ИП/ООО пока требует отдельного формата данных.");return true;}
         if(cmd.equals("diamondlist")){if(!admin(s))return deny(s);scanLoadedContainers(s);return true;}
         return true;
+    }
+
+    private void loadRegions() {
+        regions.clear(); regionTypes.clear();
+        ConfigurationSection sec=data.getConfigurationSection("regions"); if(sec==null)return;
+        for(String name:sec.getKeys(false)) {
+            String path="regions."+name; World w=Bukkit.getWorld(data.getString(path+".world",""));
+            if(w==null)continue;
+            Location a=new Location(w,data.getInt(path+".x1"),data.getInt(path+".y1"),data.getInt(path+".z1"));
+            Location b=new Location(w,data.getInt(path+".x2"),data.getInt(path+".y2"),data.getInt(path+".z2"));
+            regions.put(name,new Location[]{a,b}); regionTypes.put(name,data.getString(path+".type","region"));
+        }
+    }
+    private boolean inside(Location l, Location[] corners) {
+        if(l.getWorld()!=corners[0].getWorld())return false;
+        return l.getBlockX()>=corners[0].getBlockX()&&l.getBlockX()<=corners[1].getBlockX()
+            &&l.getBlockY()>=corners[0].getBlockY()&&l.getBlockY()<=corners[1].getBlockY()
+            &&l.getBlockZ()>=corners[0].getBlockZ()&&l.getBlockZ()<=corners[1].getBlockZ();
+    }
+    private String regionAt(Location l) { for(var e:regions.entrySet())if(inside(l,e.getValue()))return e.getKey(); return null; }
+    private void saveLocation(String path, Location l) {
+        data.set(path+".world",l.getWorld().getName());data.set(path+".x",l.getX());data.set(path+".y",l.getY());data.set(path+".z",l.getZ());
+        data.set(path+".yaw",l.getYaw());data.set(path+".pitch",l.getPitch());saveData();
+    }
+    private Location readLocation(String path) {
+        if(!data.contains(path+".world"))return null;World w=Bukkit.getWorld(data.getString(path+".world"));
+        return w==null?null:new Location(w,data.getDouble(path+".x"),data.getDouble(path+".y"),data.getDouble(path+".z"),(float)data.getDouble(path+".yaw"),(float)data.getDouble(path+".pitch"));
     }
 
     private void giveRegistryBook(Player p){
@@ -191,6 +329,12 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             String path=loanPath(id);UUID lender=UUID.fromString(data.getString(path+".lender"));UUID borrower=UUID.fromString(data.getString(path+".borrower"));
             String entry="ДОГОВОР "+data.getString(path+".type")+"\nКредитор: "+playerName(lender)+"\nДолжник: "+playerName(borrower)+"\nВыдано: "+data.getInt(path+".amount")+" алм.\nСтавка: "+data.getDouble(path+".percent")+"% каждые "+data.getString(path+".intervalLabel","1d")+"\nНачислено периодов: "+(data.getLong(path+".accepted")<=0?0:Math.max(0,(System.currentTimeMillis()-data.getLong(path+".accepted"))/Math.max(1,data.getLong(path+".intervalMillis",86400000L))))+"\nК возврату сейчас: "+(long)owed(id)+" алм.\nСрок: "+(data.getLong(path+".due")<=0?"после принятия":new Date(data.getLong(path+".due")))+"\nСтатус: "+status(id)+"\n\n";
             if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();}page.append(entry);
+        }
+        ConfigurationSection regionSection=data.getConfigurationSection("regions");
+        if(regionSection!=null) for(String name:regionSection.getKeys(false)) {
+            String path="regions."+name;
+            String entry="ЗЕМЕЛЬНЫЙ УЧАСТОК: "+name+"\nТип: "+data.getString(path+".type","region")+"\nМир: "+data.getString(path+".world")+"\nPvP: "+(data.getBoolean(path+".pvp")?"включено":"выключено")+"\nКоординаты: X "+data.getInt(path+".x1")+".."+data.getInt(path+".x2")+", Y "+data.getInt(path+".y1")+".."+data.getInt(path+".y2")+", Z "+data.getInt(path+".z1")+".."+data.getInt(path+".z2")+"\n\n";
+            if(page.length()+entry.length()>240){pages.add(page.toString());page=new StringBuilder();} page.append(entry);
         }
         pages.add(page.toString());
         ItemStack book=new ItemStack(Material.WRITTEN_BOOK);BookMeta meta=(BookMeta)book.getItemMeta();meta.setTitle("Реестр сервера");meta.setAuthor("PrisonEconomy");meta.setPages(pages);book.setItemMeta(meta);p.getInventory().addItem(book);msg(p,"Книга реестра выдана. Договоров: "+(loans==null?0:loans.getKeys(false).size()));
@@ -204,10 +348,28 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private boolean deny(CommandSender s){msg(s,"Недостаточно прав (требуется OP).");return true;}
     private boolean usage(CommandSender s,String u){msg(s,"Использование: "+u);return true;}
 
-    @EventHandler public void onJoin(PlayerJoinEvent e){lastLocations.put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation().clone());if(jailed.contains(e.getPlayer().getUniqueId()))e.getPlayer().setGameMode(GameMode.ADVENTURE);}
+    @EventHandler public void onJoin(PlayerJoinEvent e){
+        Player p=e.getPlayer();lastLocations.put(p.getUniqueId(),p.getLocation().clone());
+        if(jailed.contains(p.getUniqueId()))p.setGameMode(GameMode.ADVENTURE);
+        if(!p.hasPlayedBefore()){Location spawn=readLocation("spawn");if(spawn!=null)Bukkit.getScheduler().runTask(this,()->p.teleport(spawn));}
+    }
     @EventHandler public void onQuit(PlayerQuitEvent e){lastLocations.put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation().clone());saveData();}
     @EventHandler public void onMove(PlayerMoveEvent e){if(e.getTo()!=null)lastLocations.put(e.getPlayer().getUniqueId(),e.getTo().clone());}
     @EventHandler public void onChat(AsyncPlayerChatEvent e){if(jailed.contains(e.getPlayer().getUniqueId())){e.setCancelled(true);e.getPlayer().sendMessage("Чат заблокирован в тюрьме.");}}
     @EventHandler public void onCommand(PlayerCommandPreprocessEvent e){if(jailed.contains(e.getPlayer().getUniqueId())&&!e.getPlayer().isOp()){e.setCancelled(true);e.getPlayer().sendMessage("Команды заблокированы в тюрьме.");}}
-    @EventHandler public void onInteract(PlayerInteractEvent e){if(e.getItem()==null||e.getItem().getType()!=Material.STICK||!e.getItem().hasItemMeta())return;String name=e.getItem().getItemMeta().getDisplayName();if(name.equals(ChatColor.GOLD+"Проверка реестра земель")){e.setCancelled(true);e.getPlayer().sendMessage(ChatColor.GOLD+"Земельный реестр: проверка блока "+locString(e.getClickedBlock()==null?e.getPlayer().getLocation():e.getClickedBlock().getLocation()));}}
+    @EventHandler public void onPvp(org.bukkit.event.entity.EntityDamageByEntityEvent e) {
+        if(!(e.getEntity() instanceof Player victim))return;
+        Player attacker=null;
+        if(e.getDamager() instanceof Player p)attacker=p;
+        else if(e.getDamager() instanceof org.bukkit.entity.Projectile projectile && projectile.getShooter() instanceof Player p)attacker=p;
+        if(attacker==null)return;
+        String region=regionAt(victim.getLocation());
+        if(region!=null&&!data.getBoolean("regions."+region+".pvp",false))e.setCancelled(true);
+    }
+    @EventHandler public void onInteract(PlayerInteractEvent e){if(e.getItem()==null||e.getItem().getType()!=Material.STICK||!e.getItem().hasItemMeta())return;String name=e.getItem().getItemMeta().getDisplayName();if(name.equals(ChatColor.GOLD+"Проверка реестра земель")){
+            e.setCancelled(true);Location check=e.getClickedBlock()==null?e.getPlayer().getLocation():e.getClickedBlock().getLocation();
+            String region=regionAt(check);
+            if(region==null)e.getPlayer().sendMessage(ChatColor.GOLD+"Земельный реестр: этот участок не зарегистрирован.");
+            else e.getPlayer().sendMessage(ChatColor.GOLD+"Земельный реестр: участок зарегистрирован — "+region+" ("+regionTypes.getOrDefault(region,"region")+"), PvP "+(data.getBoolean("regions."+region+".pvp")?"включено":"выключено")+".");
+        }}
 }
