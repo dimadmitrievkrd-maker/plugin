@@ -64,7 +64,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","shopdel","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -312,6 +312,21 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             data.set(path+".z1",box[0].getBlockZ());data.set(path+".z2",box[1].getBlockZ());
             data.set(path+".parent",parent);data.set(path+".createdBy",p.getUniqueId().toString());data.set(path+".access",new ArrayList<String>());
             saveData();msg(p,"Магазин "+id+" создан внутри RG "+parent+". Выдать доступ: /shopadd "+id+" <ник>.");
+            return true;
+        }
+        if(cmd.equals("shopdel")) {
+            if(!admin(s)) return deny(s);
+            if(a.length!=1) return usage(s,"/shopdel <id_ларька>");
+            String id=a[0].toLowerCase(Locale.ROOT);
+            String path="shops."+id;
+            if(!data.contains(path)) { msg(s,"Ларёк с ID '"+id+"' не найден."); return true; }
+            String display=data.getString(path+".displayName",id);
+            String renter=data.getString(path+".owner","");
+            String renterName="нет арендатора";
+            try { if(!renter.isEmpty()) renterName=playerName(UUID.fromString(renter)); } catch(Exception ignored) {}
+            data.set(path,null);
+            saveData();
+            msg(s,"Ларёк '"+display+"' (ID: "+id+") удалён. Арендатор: "+renterName+". Регион и блоки не затронуты.");
             return true;
         }
         if(cmd.equals("shopadd")) {
