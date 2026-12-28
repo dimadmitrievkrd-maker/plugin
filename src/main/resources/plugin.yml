@@ -93,7 +93,6 @@ commands:
   plus:
     description: Admin bonus commands
     usage: /plus set home <player> <amount>
-
 permissions:
   prisoneconomy.admin:
     default: op
