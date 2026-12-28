@@ -176,11 +176,22 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             msg(s,"Фейковый игрок "+name+" удалён."); return true;
         }
 
-        if(cmd.equals("pos")) {
+        if(cmd.equals("pos1") || cmd.equals("pos2") || cmd.equals("pos")) {
             if(!admin(s)) return deny(s);
-            if(!(s instanceof Player p) || a.length!=1 || !(a[0].equals("1")||a[0].equals("2"))) return usage(s,"/pos <1|2>");
-            (a[0].equals("1")?pos1:pos2).put(p.getUniqueId(),p.getLocation().getBlock().getLocation());
-            msg(p,"Точка "+a[0]+" установлена."); return true;
+            if(!(s instanceof Player p)) { msg(s,"Эту команду можно выполнить только в игре."); return true; }
+            String point;
+            if(cmd.equals("pos1")) point="1";
+            else if(cmd.equals("pos2")) point="2";
+            else {
+                if(a.length!=1 || !(a[0].equals("1") || a[0].equals("2")))
+                    return usage(s,"/pos1, /pos2 или /pos <1|2>");
+                point=a[0];
+            }
+            Location selected=p.getLocation().getBlock().getLocation();
+            if(selected.getWorld()==null) { msg(p,"ОШИБКА: не удалось определить мир."); return true; }
+            (point.equals("1")?pos1:pos2).put(p.getUniqueId(),selected);
+            msg(p,"УСПЕХ: точка "+point+" сохранена: "+selected.getWorld().getName()+" "+selected.getBlockX()+", "+selected.getBlockY()+", "+selected.getBlockZ()+".");
+            return true;
         }
         if(cmd.equals("create")) {
             if(!admin(s)) return deny(s);
