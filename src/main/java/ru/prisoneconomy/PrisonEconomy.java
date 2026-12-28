@@ -18,6 +18,7 @@ import com.github.retrooper.packetevents.protocol.npc.NPC;
 import com.github.retrooper.packetevents.protocol.player.UserProfile;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerPlayerInfoRemove;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 
 import java.io.File;
 import java.io.IOException;
@@ -52,7 +53,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -143,6 +144,20 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         String cmd=c.getName().toLowerCase(Locale.ROOT);
+
+        if(cmd.equals("diamondtp")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
+            if(a.length!=4) return usage(s,"/diamondtp <мир> <x> <y> <z>");
+            World world=Bukkit.getWorld(a[0]);
+            if(world==null) { msg(p,"Мир не найден: "+a[0]); return true; }
+            try {
+                double x=Double.parseDouble(a[1]), y=Double.parseDouble(a[2]), z=Double.parseDouble(a[3]);
+                p.teleport(new Location(world,x+0.5,y,z+0.5,p.getLocation().getYaw(),p.getLocation().getPitch()));
+                msg(p,"Телепортация к месту хранения алмазов выполнена.");
+            } catch(NumberFormatException ex) { msg(p,"Координаты должны быть числами."); }
+            return true;
+        }
 
         if(cmd.equals("приватдобавить") || cmd.equals("приватубрать")) {
             if(!s.isOp()) return deny(s);
@@ -745,6 +760,68 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     private boolean deny(CommandSender s){msg(s,"Недостаточно прав (требуется OP).");return true;}
     private boolean usage(CommandSender s,String u){msg(s,"Использование: "+u);return true;}
+
+    private int countDiamonds(Inventory inventory) {
+        int count=0;
+        for(ItemStack item:inventory.getContents()) if(item!=null && item.getType()==Material.DIAMOND) count+=item.getAmount();
+        return count;
+    }
+    private String inventoryLabel(Inventory inventory) {
+        return switch(inventory.getType()) {
+            case ENDER_CHEST -> "эндер-сундук";
+            case CHEST, ENDER_CHEST -> "сундук";
+            case BARREL -> "бочка";
+            case DISPENSER -> "раздатчик";
+            case DROPPER -> "выбрасыватель";
+            case FURNACE -> "печь";
+            case BLAST_FURNACE -> "плавильная печь";
+            case SMOKER -> "коптильня";
+            case HOPPER -> "воронка";
+            case SHULKER_BOX -> " шалкер";
+            default -> inventory.getType().name().toLowerCase(Locale.ROOT);
+        };
+    }
+    private void alertDiamondMine(Player miner, Location at, int amount) {
+        String where=at.getWorld().getName()+" "+at.getBlockX()+", "+at.getBlockY()+", "+at.getBlockZ();
+        Component line=Component.text("[PrisonEconomy] Игрок "+miner.getName()+" добыл алмазную руду ("+amount+" алм.). Координаты: "+where);
+        for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
+    }
+    private void alertDiamondDeposit(Player player, Inventory inventory, int amount) {
+        Location at=inventory.getLocation();
+        if(at==null) at=player.getLocation();
+        String where=at.getWorld().getName()+" "+at.getBlockX()+", "+at.getBlockY()+", "+at.getBlockZ();
+        String label=inventory.getType()==InventoryType.ENDER_CHEST?"эндер-сундук":inventoryLabel(inventory);
+        String command="/diamondtp "+at.getWorld().getName()+" "+at.getBlockX()+" "+at.getBlockY()+" "+at.getBlockZ();
+        Component line=Component.text("[PrisonEconomy] "+player.getName()+" положил "+amount+" алм. в "+label+". Координаты: "+where+" ");
+        line=line.append(Component.text("[ТП К МЕСТУ]").clickEvent(ClickEvent.runCommand(command)));
+        for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
+    }
+    @EventHandler public void onDiamondOreBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        Material type=e.getBlock().getType();
+        if(type==Material.DIAMOND_ORE || type==Material.DEEPSLATE_DIAMOND_ORE) alertDiamondMine(e.getPlayer(),e.getBlock().getLocation(),1);
+    }
+    @EventHandler public void onDiamondInventoryClick(InventoryClickEvent e) {
+        if(!(e.getWhoClicked() instanceof Player player)) return;
+        Inventory top=e.getView().getTopInventory();
+        if(top.getType()==InventoryType.CRAFTING || top.getType()==InventoryType.PLAYER) return;
+        int before=countDiamonds(top);
+        Bukkit.getScheduler().runTask(this,()->{
+            if(!player.isOnline()) return;
+            int added=countDiamonds(top)-before;
+            if(added>0) alertDiamondDeposit(player,top,added);
+        });
+    }
+    @EventHandler public void onDiamondInventoryDrag(InventoryDragEvent e) {
+        if(!(e.getWhoClicked() instanceof Player player)) return;
+        Inventory top=e.getView().getTopInventory();
+        if(top.getType()==InventoryType.CRAFTING || top.getType()==InventoryType.PLAYER) return;
+        int before=countDiamonds(top);
+        Bukkit.getScheduler().runTask(this,()->{
+            if(!player.isOnline()) return;
+            int added=countDiamonds(top)-before;
+            if(added>0) alertDiamondDeposit(player,top,added);
+        });
+    }
 
     @EventHandler public void onJoin(PlayerJoinEvent e){
         Player p=e.getPlayer();lastLocations.put(p.getUniqueId(),p.getLocation().clone());
