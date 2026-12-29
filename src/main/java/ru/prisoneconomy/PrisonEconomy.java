@@ -1773,16 +1773,16 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         String id=cropId(block.getLocation());
         if(!lettuceCrops.contains(id)) return;
         org.bukkit.block.data.BlockData cropData=block.getBlockData();
-        if(!(cropData instanceof org.bukkit.block.data.Ageable ageable)
-            || ageable.getAge()<ageable.getMaximumAge()) {
-            event.setCancelled(true);
-            event.getPlayer().sendMessage(ChatColor.YELLOW+"Салат ещё не созрел.");
-            return;
-        }
+        boolean mature=cropData instanceof org.bukkit.block.data.Ageable ageable
+            && ageable.getAge()>=ageable.getMaximumAge();
         lettuceCrops.remove(id);
         event.setDropItems(false);
-        block.getWorld().dropItemNaturally(block.getLocation(), lettuce(2));
-        block.getWorld().dropItemNaturally(block.getLocation(), lettuceSeeds(3));
+        if(mature) {
+            block.getWorld().dropItemNaturally(block.getLocation(), lettuce(2));
+            block.getWorld().dropItemNaturally(block.getLocation(), lettuceSeeds(3));
+        } else {
+            block.getWorld().dropItemNaturally(block.getLocation(), lettuceSeeds(1));
+        }
         saveData();
     }
 
