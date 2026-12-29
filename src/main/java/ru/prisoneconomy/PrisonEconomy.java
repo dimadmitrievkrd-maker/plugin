@@ -25,6 +25,8 @@ import net.kyori.adventure.text.event.ClickEvent;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.*;
 
 public final class PrisonEconomy extends JavaPlugin implements Listener, CommandExecutor {
@@ -55,8 +57,25 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Set<UUID> bhopEnabled = new HashSet<>();
     private final Map<UUID, Boolean> bhopWasGrounded = new HashMap<>();
 
+    private void migrateLegacyDataFolder() {
+        File legacyFolder = new File(getDataFolder().getParentFile(), "PrisonEconomy");
+        if (!legacyFolder.isDirectory() || legacyFolder.equals(getDataFolder())) return;
+        for (String fileName : List.of("registry.yml", "config.yml")) {
+            File oldFile = new File(legacyFolder, fileName);
+            File newFile = new File(getDataFolder(), fileName);
+            if (!oldFile.isFile() || newFile.exists()) continue;
+            try {
+                Files.copy(oldFile.toPath(), newFile.toPath(), StandardCopyOption.COPY_ATTRIBUTES);
+                getLogger().info("Migrated " + fileName + " from the old PrisonEconomy folder.");
+            } catch (IOException ex) {
+                getLogger().severe("Could not migrate " + fileName + ": " + ex.getMessage());
+            }
+        }
+    }
+
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
+        migrateLegacyDataFolder();
         if (!new File(getDataFolder(), "config.yml").exists()) {
             getConfig().set("tax.rate", 0.0);
             saveConfig();
