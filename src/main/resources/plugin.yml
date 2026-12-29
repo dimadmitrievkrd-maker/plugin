@@ -7,44 +7,44 @@ description: Prison, contracts, land, villager trading and player exchanges
 commands:
   приватдобавить:
     description: Give a player chest and barrel access in a private region
-    usage: /приватдобавить <регион> <ник>
+    usage: "/приватдобавить <регион> <ник>"
   приватубрать:
     description: Remove a player's chest and barrel access in a private region
-    usage: /приватубрать <регион> <ник>
+    usage: "/приватубрать <регион> <ник>"
   kreditor:
     description: Grant or revoke creditor role
-    usage: /kreditor <player>
+    usage: "/kreditor <player>"
   credit:
     description: Offer a diamond loan
-    usage: /credit <player> <diamonds> <percent> <interval> <term>
+    usage: "/credit <player> <diamonds> <percent> <interval> <term>"
   ipotec:
     description: Offer a diamond mortgage
-    usage: /ipotec <player> <diamonds> <percent> <interval> <term>
+    usage: "/ipotec <player> <diamonds> <percent> <interval> <term>"
   принять:
     description: Accept a loan or mortgage offer
   отклонить:
     description: Reject a loan or mortgage offer
   погасить:
     description: Repay a diamond debt
-    usage: /погасить <diamonds>
+    usage: "/погасить <diamonds>"
   гдедолжник:
     description: List overdue debtors and their last known coordinates
   реестркнига:
     description: Get the full registry book
   taxrate:
     description: Set the periodic tax rate
-    usage: /taxrate <percent>
+    usage: "/taxrate <percent>"
   tax:
     description: Show tax status
   paytax:
     description: Pay tax in diamonds
-    usage: /paytax <diamonds>
+    usage: "/paytax <diamonds>"
   jail:
     description: Jail a player
-    usage: /jail <player>
+    usage: "/jail <player>"
   unjail:
     description: Release a jailed player
-    usage: /unjail <player>
+    usage: "/unjail <player>"
   палка:
     description: Get land registry inspector stick
   pos1:
@@ -53,72 +53,72 @@ commands:
     description: Set second land corner
   create:
     description: Register selected land or admin shop subregion
-    usage: /create <id> [region|city] [владелец] [название] or /create shop <id>
+    usage: "/create <id> [region|city] [владелец] [название] or /create shop <id>"
   shopdel:
     description: Remove a registered shop from the registry
-    usage: /shopdel <магазин>
+    usage: "/shopdel <магазин>"
   kitstart:
     description: Edit the one-time starter kit for first-time players
   chickenburger:
     description: Give the legendary chicken burger item (admin only)
-    usage: /chickenburger [amount]
+    usage: "/chickenburger [amount]"
   shopadd:
     description: Rent an admin-created shop to a player for a duration and diamond fee
-    usage: /shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]
+    usage: "/shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]"
   diamondlist:
     description: Scan loaded containers for diamonds
   diamondtp:
     description: Admin teleport to a diamond storage location
-    usage: /diamondtp <world> <x> <y> <z>
+    usage: "/diamondtp <world> <x> <y> <z>"
   ipoooreg:
     description: Register a business
-    usage: /ип <ник> <название> [цена] или /ооо <ник> <название> [цена]
+    usage: "/ип <ник> <название> [цена] или /ооо <ник> <название> [цена]"
   ип:
     description: Offer individual entrepreneur registration
-    usage: /ип <ник> <название> [цена]
+    usage: "/ип <ник> <название> [цена]"
   ооо:
     description: Offer limited liability company registration
-    usage: /ооо <ник> <название> [цена]
+    usage: "/ооо <ник> <название> [цена]"
   принятьбизнес:
     description: Accept a business registration offer
-    usage: /принятьбизнес <ID>
+    usage: "/принятьбизнес <ID>"
   отклонитьбизнес:
     description: Decline a business registration offer
-    usage: /отклонитьбизнес <ID>
+    usage: "/отклонитьбизнес <ID>"
   забратьбизнес:
     description: Admin-only business revocation
-    usage: /забратьбизнес <ник>
+    usage: "/забратьбизнес <ник>"
   франшиза:
     description: Offer an ООО franchise for diamonds
-    usage: /франшиза <ник> <цена>
+    usage: "/франшиза <ник> <цена>"
   принятьфраншизу:
     description: Accept an ООО franchise
-    usage: /принятьфраншизу <ID>
+    usage: "/принятьфраншизу <ID>"
   отклонитьфраншизу:
     description: Decline an ООО franchise
-    usage: /отклонитьфраншизу <ID>
+    usage: "/отклонитьфраншизу <ID>"
   pos:
     description: Set selection corner 1 or 2
-    usage: /pos <1|2>
+    usage: "/pos <1|2>"
   pvp:
     description: Toggle PvP in a registered region
-    usage: /pvp <region> <enable|disable>
+    usage: "/pvp <region> <enable|disable>"
   set:
     description: Set server spawn point
-    usage: /set spawn point
+    usage: "/set spawn point"
   setspawnpoint:
     description: Set server spawn point
   setspawn:
     description: Set server spawn point
   setwarp:
     description: Create or replace a warp
-    usage: /setwarp <name>
+    usage: "/setwarp <name>"
   warp:
     description: Teleport to a warp
-    usage: /warp <name>
+    usage: "/warp <name>"
   delwarp:
     description: Delete a warp
-    usage: /delwarp <name>
+    usage: "/delwarp <name>"
   warps:
     description: List available warps
   post1:
@@ -127,13 +127,13 @@ commands:
     description: Set second corner of a plot inside your city
   deal:
     description: Offer a plot for diamonds
-    usage: /deal <player> <diamonds>
+    usage: "/deal <player> <diamonds>"
   acceptdeal:
     description: Accept a plot purchase offer
-    usage: /acceptdeal <id>
+    usage: "/acceptdeal <id>"
   declinedeal:
     description: Decline a plot purchase offer
-    usage: /declinedeal <id>
+    usage: "/declinedeal <id>"
   житель:
     description: Create a stationary custom trading villager
   казна:
@@ -143,28 +143,28 @@ commands:
   трейд:
     description: Open a player trade
     aliases: [trade]
-    usage: /трейд <ник>
+    usage: "/трейд <ник>"
   spawn:
     description: Teleport to server spawn
   tpa:
     description: Request teleport to another player
-    usage: /tpa <player>
+    usage: "/tpa <player>"
   tpaccept:
     description: Accept a teleport request
   tpdeny:
     description: Reject a teleport request
   sethome:
     description: Save a home
-    usage: /sethome [name]
+    usage: "/sethome [name]"
   home:
     description: Teleport to a saved home
-    usage: /home [name]
+    usage: "/home [name]"
   plushome:
     description: Give extra home slots to a player
-    usage: /plushome <player> <amount>
+    usage: "/plushome <player> <amount>"
   plus:
     description: Admin bonus commands
-    usage: /plus set home <player> <amount>
+    usage: "/plus set home <player> <amount>"
 permissions:
   prisoneconomy.admin:
     default: op
