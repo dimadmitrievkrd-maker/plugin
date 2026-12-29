@@ -48,6 +48,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private static final int KITSTART_SAVE_SLOT = 49;
     private NamespacedKey chickenBurgerKey;
     private NamespacedKey ordinaryChickenBurgerKey;
+    private NamespacedKey lettuceSeedKey, lettuceKey, sauceKey, rawBunKey, toastedBunKey;
+    private final Set<String> lettuceCrops = new HashSet<>();
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -61,8 +63,15 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         applicationBoxKey = new NamespacedKey(this, "application_box_barrel");
         chickenBurgerKey = new NamespacedKey(this, "chicken_burger");
         ordinaryChickenBurgerKey = new NamespacedKey(this, "ordinary_chicken_burger");
+        lettuceSeedKey = new NamespacedKey(this, "lettuce_seeds");
+        lettuceKey = new NamespacedKey(this, "lettuce");
+        sauceKey = new NamespacedKey(this, "burger_sauce");
+        rawBunKey = new NamespacedKey(this, "raw_bun");
+        toastedBunKey = new NamespacedKey(this, "toasted_bun");
+        registerBurgerRecipes();
         dataFile = new File(getDataFolder(), "registry.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
+        lettuceCrops.addAll(data.getStringList("lettuce-crops"));
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
@@ -82,6 +91,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private void saveData() {
         data.set("creditors", creditors.stream().map(UUID::toString).toList());
         data.set("jailed", jailed.stream().map(UUID::toString).toList());
+        data.set("lettuce-crops", new ArrayList<>(lettuceCrops));
         for (var e : lastLocations.entrySet()) data.set("last-locations."+e.getKey(), locString(e.getValue()));
         try { data.save(dataFile); } catch (IOException ex) { getLogger().severe("Could not save registry.yml: "+ex.getMessage()); }
     }
@@ -1663,6 +1673,113 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     public void onKitStartEditorDrag(InventoryDragEvent e) {
         if(!e.getView().title().equals(Component.text(KITSTART_TITLE))) return;
         for(int raw:e.getRawSlots()) if(raw>=45) { e.setCancelled(true); return; }
+    }
+
+
+    private ItemStack customFood(Material material, String name, NamespacedKey model, NamespacedKey marker) {
+        ItemStack item = new ItemStack(material);
+        var meta = item.getItemMeta();
+        meta.displayName(Component.text(name, net.kyori.adventure.text.format.NamedTextColor.GREEN));
+        meta.setItemModel(model);
+        meta.getPersistentDataContainer().set(marker, org.bukkit.persistence.PersistentDataType.BYTE, (byte)1);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private ItemStack lettuceSeeds(int amount) {
+        ItemStack item = customFood(Material.WHEAT_SEEDS, "Семена салата",
+            new NamespacedKey("prisoneconomy","lettuce_seeds"), lettuceSeedKey);
+        item.setAmount(amount); return item;
+    }
+    private ItemStack lettuce(int amount) {
+        ItemStack item = customFood(Material.GREEN_DYE, "Свежий салат",
+            new NamespacedKey("prisoneconomy","lettuce"), lettuceKey);
+        item.setAmount(amount); return item;
+    }
+    private ItemStack sauce(int amount) {
+        ItemStack item = customFood(Material.HONEY_BOTTLE, "Соус",
+            new NamespacedKey("prisoneconomy","burger_sauce"), sauceKey);
+        item.setAmount(amount); return item;
+    }
+    private ItemStack rawBun(int amount) {
+        ItemStack item = customFood(Material.WHEAT, "Сырая булочка",
+            new NamespacedKey("prisoneconomy","raw_bun"), rawBunKey);
+        item.setAmount(amount); return item;
+    }
+    private ItemStack toastedBun(int amount) {
+        ItemStack item = customFood(Material.BREAD, "Поджаренная булочка",
+            new NamespacedKey("prisoneconomy","toasted_bun"), toastedBunKey);
+        item.setAmount(amount); return item;
+    }
+
+    private void registerBurgerRecipes() {
+        NamespacedKey seedRecipe = new NamespacedKey(this, "lettuce_seed_recipe");
+        ShapelessRecipe seeds = new ShapelessRecipe(seedRecipe, lettuceSeeds(1));
+        seeds.addIngredient(4, Material.WHEAT_SEEDS);
+        Bukkit.addRecipe(seeds);
+
+        NamespacedKey sauceRecipe = new NamespacedKey(this, "burger_sauce_recipe");
+        ShapelessRecipe sauceCraft = new ShapelessRecipe(sauceRecipe, sauce(1));
+        sauceCraft.addIngredient(2, Material.EGG);
+        Bukkit.addRecipe(sauceCraft);
+
+        NamespacedKey rawBunRecipe = new NamespacedKey(this, "raw_bun_recipe");
+        ShapelessRecipe buns = new ShapelessRecipe(rawBunRecipe, rawBun(2));
+        buns.addIngredient(Material.BREAD);
+        Bukkit.addRecipe(buns);
+
+        NamespacedKey burgerRecipe = new NamespacedKey(this, "ordinary_chicken_burger_recipe");
+        ShapedRecipe burger = new ShapedRecipe(burgerRecipe, createOrdinaryChickenBurger(1));
+        burger.shape(" B ", "LCS", " B ");
+        burger.setIngredient('B', new RecipeChoice.ExactChoice(toastedBun(1)));
+        burger.setIngredient('L', new RecipeChoice.ExactChoice(lettuce(1)));
+        burger.setIngredient('C', Material.COOKED_CHICKEN);
+        burger.setIngredient('S', new RecipeChoice.ExactChoice(sauce(1)));
+        Bukkit.addRecipe(burger);
+
+        NamespacedKey cookKey = new NamespacedKey(this, "toast_bun");
+        FurnaceRecipe cook = new FurnaceRecipe(cookKey, toastedBun(1),
+            new RecipeChoice.ExactChoice(rawBun(1)), 0.1f, 200);
+        Bukkit.addRecipe(cook);
+    }
+
+    private String cropId(Location location) {
+        return location.getWorld().getName()+":"+location.getBlockX()+":"+location.getBlockY()+":"+location.getBlockZ();
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onPlantLettuce(PlayerInteractEvent event) {
+        if(event.getAction()!=Action.RIGHT_CLICK_BLOCK || event.getClickedBlock()==null) return;
+        ItemStack held=event.getItem();
+        if(held==null || !held.hasItemMeta()
+            || !held.getItemMeta().getPersistentDataContainer().has(lettuceSeedKey, org.bukkit.persistence.PersistentDataType.BYTE)) return;
+        Block soil=event.getClickedBlock();
+        if(soil.getType()!=Material.FARMLAND || soil.getRelative(0,1,0).getType()!=Material.AIR) return;
+        event.setCancelled(true);
+        Block crop=soil.getRelative(0,1,0);
+        crop.setType(Material.WHEAT);
+        lettuceCrops.add(cropId(crop.getLocation()));
+        if(held.getAmount()==1) event.getPlayer().getInventory().setItem(event.getHand(), null);
+        else held.setAmount(held.getAmount()-1);
+        event.getPlayer().sendMessage(ChatColor.GREEN+"Ты посадил салат.");
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onHarvestLettuce(org.bukkit.event.block.BlockBreakEvent event) {
+        Block block=event.getBlock();
+        String id=cropId(block.getLocation());
+        if(!lettuceCrops.remove(id)) return;
+        event.setDropItems(false);
+        block.getWorld().dropItemNaturally(block.getLocation(), lettuce(1));
+        saveData();
+    }
+
+    @EventHandler
+    public void hideBurgerRecipes(org.bukkit.event.player.PlayerRecipeDiscoverEvent event) {
+        String key=event.getRecipe().getKey().getKey();
+        if(key.equals("lettuce_seed_recipe") || key.equals("burger_sauce_recipe")
+            || key.equals("raw_bun_recipe") || key.equals("ordinary_chicken_burger_recipe")
+            || key.equals("toast_bun")) event.setCancelled(true);
     }
 
     private ItemStack createChickenBurger(int amount) {
