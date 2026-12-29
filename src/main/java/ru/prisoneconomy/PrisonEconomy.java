@@ -47,6 +47,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private static final String KITSTART_TITLE = "KitStart — стартовый набор";
     private static final int KITSTART_SAVE_SLOT = 49;
     private NamespacedKey chickenBurgerKey;
+    private NamespacedKey ordinaryChickenBurgerKey;
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -59,12 +60,13 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         treasuryKey = new NamespacedKey(this, "treasury_barrel");
         applicationBoxKey = new NamespacedKey(this, "application_box_barrel");
         chickenBurgerKey = new NamespacedKey(this, "chicken_burger");
+        ordinaryChickenBurgerKey = new NamespacedKey(this, "ordinary_chicken_burger");
         dataFile = new File(getDataFolder(), "registry.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","shopdel","kitstart","chickenburger")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","shopdel","kitstart","chickenburger","обычныйчикенбургер")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -164,17 +166,27 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             return true;
         }
 
-        if(cmd.equals("chickenburger")) {
+        if(cmd.equals("chickenburger") || cmd.equals("обычныйчикенбургер")) {
             if(!admin(s)) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
+            boolean ordinary=cmd.equals("обычныйчикенбургер");
             int amount=1;
-            if(a.length>1) return usage(s,"/chickenburger [количество 1-64]");
-            if(a.length==1) try { amount=Integer.parseInt(a[0]); } catch(NumberFormatException ex) { return usage(s,"/chickenburger [количество 1-64]"); }
-            if(amount<1||amount>64) return usage(s,"/chickenburger [количество 1-64]");
-            ItemStack burger=createChickenBurger(amount);
+            int amountIndex=0;
+            if(cmd.equals("chickenburger") && a.length>0 && a[0].equalsIgnoreCase("обычный")) {
+                ordinary=true;
+                amountIndex=1;
+            }
+            if(a.length>amountIndex+1 || (a.length>0 && amountIndex==0 && !ordinary && a.length>1))
+                return usage(s,"/chickenburger [обычный] [количество 1-64] или /обычныйчикенбургер [количество 1-64]");
+            if(a.length>amountIndex) {
+                try { amount=Integer.parseInt(a[amountIndex]); }
+                catch(NumberFormatException ex) { return usage(s,"/chickenburger [обычный] [количество 1-64] или /обычныйчикенбургер [количество 1-64]"); }
+            }
+            if(amount<1||amount>64) return usage(s,"/chickenburger [обычный] [количество 1-64] или /обычныйчикенбургер [количество 1-64]");
+            ItemStack burger=ordinary?createOrdinaryChickenBurger(amount):createChickenBurger(amount);
             Map<Integer,ItemStack> overflow=p.getInventory().addItem(burger);
             for(ItemStack extra:overflow.values()) p.getWorld().dropItemNaturally(p.getLocation(),extra);
-            msg(p,"Выдан Чикенбургер x"+amount+".");
+            msg(p,(ordinary?"Выдан обычный Чикенбургер x":"Выдан Чикенбургер с эффектами x")+amount+".");
             return true;
         }
 
@@ -1669,24 +1681,39 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         return burger;
     }
 
-    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
-    public void onChickenBurgerUse(PlayerInteractEvent e) {
-        if(e.getAction()!=Action.RIGHT_CLICK_AIR && e.getAction()!=Action.RIGHT_CLICK_BLOCK) return;
-        ItemStack held=e.getItem();
-        if(held==null || !held.hasItemMeta()) return;
-        if(!held.getItemMeta().getPersistentDataContainer().has(chickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE)) return;
-        e.setCancelled(true);
+    private ItemStack createOrdinaryChickenBurger(int amount) {
+        ItemStack burger=new ItemStack(Material.COOKED_CHICKEN,amount);
+        var meta=burger.getItemMeta();
+        meta.displayName(Component.text("Обычный Чикенбургер", net.kyori.adventure.text.format.NamedTextColor.GOLD));
+        meta.lore(List.of(
+            Component.text("Восстанавливает весь голод", net.kyori.adventure.text.format.NamedTextColor.GREEN),
+            Component.text("Без эффектов", net.kyori.adventure.text.format.NamedTextColor.GRAY)
+        ));
+        meta.setItemModel(new NamespacedKey("prisoneconomy","chicken_burger"));
+        meta.getPersistentDataContainer().set(ordinaryChickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
+        burger.setItemMeta(meta);
+        return burger;
+    }
+
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void onChickenBurgerConsume(org.bukkit.event.player.PlayerItemConsumeEvent e) {
+        ItemStack consumed=e.getItem();
+        if(consumed==null || !consumed.hasItemMeta()) return;
+        var pdc=consumed.getItemMeta().getPersistentDataContainer();
         Player player=e.getPlayer();
-        player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH,3000,99,false,true,true));
-        player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED,3000,4,false,true,true));
-        if(player.getGameMode()!=GameMode.CREATIVE) {
-            if(held.getAmount()<=1) {
-                if(e.getHand()==org.bukkit.inventory.EquipmentSlot.OFF_HAND) player.getInventory().setItemInOffHand(null);
-                else player.getInventory().setItemInMainHand(null);
-            } else held.setAmount(held.getAmount()-1);
+        if(pdc.has(chickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE)) {
+            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH,3000,99,false,true,true));
+            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED,3000,4,false,true,true));
+            player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
+            msg(player,"Чикенбургер съеден: Сила 100 и Скорость V на 2:30.");
+            return;
         }
-        player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
-        msg(player,"Чикенбургер съеден: Сила 100 и Скорость V на 2:30.");
+        if(pdc.has(ordinaryChickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE)) {
+            player.setFoodLevel(20);
+            player.setSaturation(20.0f);
+            player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
+            msg(player,"Обычный Чикенбургер съеден: голод полностью восстановлен.");
+        }
     }
 
     private void giveKitStart(Player player) {
