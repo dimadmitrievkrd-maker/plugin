@@ -50,6 +50,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private NamespacedKey ordinaryChickenBurgerKey;
     private NamespacedKey lettuceSeedKey, lettuceKey, sauceKey, rawBunKey, toastedBunKey;
     private final Set<String> lettuceCrops = new HashSet<>();
+    private final Set<UUID> bhopEnabled = new HashSet<>();
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -75,7 +76,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","shopdel","kitstart","chickenburger","обычныйчикенбургер")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","shopdel","kitstart","chickenburger","обычныйчикенбургер","bhop")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -168,6 +169,19 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         String cmd=c.getName().toLowerCase(Locale.ROOT);
+
+        if(cmd.equals("bhop")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
+            UUID id=p.getUniqueId();
+            if(bhopEnabled.remove(id)) {
+                msg(p,"Банихоп выключен.");
+            } else {
+                bhopEnabled.add(id);
+                msg(p,"Банихоп включён. Разгоняйся и прыгай с разбега; удерживай пробел для серии прыжков.");
+            }
+            return true;
+        }
 
         if(cmd.equals("kitstart")) {
             if(!admin(s)) return deny(s);
@@ -1866,7 +1880,32 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(jailed.contains(p.getUniqueId()))p.setGameMode(GameMode.ADVENTURE);
         if(!p.hasPlayedBefore()){Location spawn=readLocation("spawn");if(spawn!=null)Bukkit.getScheduler().runTask(this,()->p.teleport(spawn)); Bukkit.getScheduler().runTask(this,()->giveKitStart(p));}
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e){lastLocations.put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation().clone());saveData();}
+    @EventHandler public void onQuit(PlayerQuitEvent e){bhopEnabled.remove(e.getPlayer().getUniqueId());lastLocations.put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation().clone());saveData();}
+    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
+    public void onBhopJump(org.bukkit.event.player.PlayerJumpEvent event) {
+        Player player=event.getPlayer();
+        if(!bhopEnabled.contains(player.getUniqueId()) || !admin(player)) return;
+        Bukkit.getScheduler().runTask(this,()->{
+            if(!player.isOnline() || !bhopEnabled.contains(player.getUniqueId()) || !admin(player)) return;
+            org.bukkit.util.Vector velocity=player.getVelocity();
+            org.bukkit.util.Vector horizontal=new org.bukkit.util.Vector(velocity.getX(),0,velocity.getZ());
+            org.bukkit.util.Vector direction;
+            if(horizontal.lengthSquared()<0.0025) {
+                direction=player.getLocation().getDirection().setY(0);
+                if(direction.lengthSquared()<0.0025) return;
+                direction.normalize();
+            } else {
+                direction=horizontal.normalize();
+            }
+            double currentSpeed=horizontal.length();
+            double boostedSpeed=Math.min(2.35,Math.max(0.48,currentSpeed*1.28+0.10));
+            velocity.setX(direction.getX()*boostedSpeed);
+            velocity.setZ(direction.getZ()*boostedSpeed);
+            player.setVelocity(velocity);
+            player.setFallDistance(0.0f);
+        });
+    }
+
     @EventHandler public void onMove(PlayerMoveEvent e){if(e.getTo()!=null)lastLocations.put(e.getPlayer().getUniqueId(),e.getTo().clone());}
     @EventHandler public void onChat(AsyncPlayerChatEvent e){if(jailed.contains(e.getPlayer().getUniqueId())){e.setCancelled(true);e.getPlayer().sendMessage("Чат заблокирован в тюрьме.");}}
     @EventHandler public void onCommand(PlayerCommandPreprocessEvent e){if(jailed.contains(e.getPlayer().getUniqueId())&&!e.getPlayer().isOp()){e.setCancelled(true);e.getPlayer().sendMessage("Команды заблокированы в тюрьме.");}}
