@@ -61,7 +61,8 @@ commands:
     description: Edit the one-time starter kit for first-time players
   chickenburger:
     description: Give the legendary chicken burger item (admin only)
-    usage: "/chickenburger [amount]"
+    aliases: [чикенбургер]
+    usage: "/чикенбургер [количество 1-64]"
   shopadd:
     description: Rent an admin-created shop to a player for a duration and diamond fee
     usage: "/shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]"
