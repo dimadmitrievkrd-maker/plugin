@@ -1855,6 +1855,49 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private boolean isFries(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(friesKey,org.bukkit.persistence.PersistentDataType.BYTE);}
     private void giveFryer(Player p){String id=cafeAt(p.getLocation());if(id==null||!cafeOwner(id,p)){msg(p,"Фритюрницу можно получить только внутри своего кафе.");return;}ItemStack i=new ItemStack(Material.FURNACE);var m=i.getItemMeta();m.displayName(Component.text("Фритюрница кафе"));m.getPersistentDataContainer().set(fryerKey,org.bukkit.persistence.PersistentDataType.STRING,id);i.setItemMeta(m);giveCafeItem(p,i);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void placeFryer(org.bukkit.event.block.BlockPlaceEvent e){ItemStack i=e.getItemInHand();if(i==null||!i.hasItemMeta())return;String id=i.getItemMeta().getPersistentDataContainer().get(fryerKey,org.bukkit.persistence.PersistentDataType.STRING);if(id==null)return;if(!cafeOwner(id,e.getPlayer())||!id.equals(cafeAt(e.getBlockPlaced().getLocation()))){e.setCancelled(true);msg(e.getPlayer(),"Фритюрницу можно ставить только в своём кафе.");return;}if(e.getBlockPlaced().getState() instanceof org.bukkit.block.TileState t){t.getPersistentDataContainer().set(fryerKey,org.bukkit.persistence.PersistentDataType.STRING,id);t.update();}}
+    // Prevent custom sunflower oil (BLAZE_ROD base item) from being converted into blaze powder.
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void blockOilBlazePowderCraft(org.bukkit.event.inventory.PrepareItemCraftEvent e){
+        ItemStack result=e.getInventory().getResult();
+        if(result==null||result.getType()!=Material.BLAZE_POWDER)return;
+        for(ItemStack ingredient:e.getInventory().getMatrix()){
+            if(isOil(ingredient)){e.getInventory().setResult(null);return;}
+        }
+    }
+
+    private boolean isCafeFryerInventory(org.bukkit.inventory.Inventory inventory){
+        if(inventory==null||inventory.getLocation()==null)return false;
+        if(!(inventory.getLocation().getBlock().getState() instanceof org.bukkit.block.TileState tile))return false;
+        return tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING);
+    }
+
+    // Explicitly permit oil in the fuel slot of the tagged café fryer only.
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void cafeFryerFuelSlot(org.bukkit.event.inventory.InventoryClickEvent e){
+        org.bukkit.inventory.Inventory top=e.getView().getTopInventory();
+        if(top.getType()!=org.bukkit.event.inventory.InventoryType.FURNACE||!isCafeFryerInventory(top))return;
+        if(e.getRawSlot()==1){
+            ItemStack cursor=e.getCursor();
+            ItemStack current=e.getCurrentItem();
+            if((cursor!=null&&!cursor.getType().isAir()&&!isOil(cursor))
+                ||(cursor==null||cursor.getType().isAir())&&current!=null&&!current.getType().isAir()&&!isOil(current)){
+                e.setCancelled(true);return;
+            }
+            e.setCancelled(false);
+        }else if(e.isShiftClick()&&e.getRawSlot()>=top.getSize()){
+            ItemStack moving=e.getCurrentItem();
+            if(isOil(moving))e.setCancelled(false);
+        }
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void cafeFryerFuelDrag(org.bukkit.event.inventory.InventoryDragEvent e){
+        org.bukkit.inventory.Inventory top=e.getView().getTopInventory();
+        if(top.getType()!=org.bukkit.event.inventory.InventoryType.FURNACE||!isCafeFryerInventory(top))return;
+        if(e.getRawSlots().contains(1)&&!isOil(e.getOldCursor()))e.setCancelled(true);
+        else if(e.getRawSlots().contains(1))e.setCancelled(false);
+    }
+
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void cafeFryerFuel(org.bukkit.event.inventory.FurnaceBurnEvent e){
         if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile))return;
