@@ -41,7 +41,6 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Map<String, Location[]> regions = new HashMap<>();
     private final Map<String, String> regionTypes = new HashMap<>();
     private final Map<UUID, Integer> extraHomes = new HashMap<>();
-    private final Set<String> fakeBots = new LinkedHashSet<>();
     private final Map<UUID, TradeSession> activeTrades = new HashMap<>();
     private NamespacedKey treasuryKey;
     private NamespacedKey applicationBoxKey;
@@ -65,12 +64,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot","shopdel","kitstart","chickenburger")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","shopdel","kitstart","chickenburger")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
         loadRegions();
-        loadFakeBots();
         Bukkit.getPluginManager().registerEvents(this, this);
         // Retry queued treasury deposits after chunk loads and on server startup.
         Bukkit.getScheduler().runTaskTimer(this, this::flushTreasuryPending, 20L, 20L);
@@ -261,12 +259,6 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
                 data.set(path+".containerAccess",access); saveData();
                 msg(s,a[1]+" удалён из списка доступа к контейнерам привата "+region+".");
             }
-            return true;
-        }
-
-        if(cmd.equals("bot")) {
-            if(!admin(s)) return deny(s);
-            msg(s,"Система фейковых игроков отключена: она требовала PacketEvents. Остальные функции PrisonEconomy работают без этой библиотеки.");
             return true;
         }
 
@@ -1318,13 +1310,6 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
         e.setCancelled(true);
     }
-
-    private void loadFakeBots() {
-        fakeBots.clear();
-        ConfigurationSection section=data.getConfigurationSection("bots");
-        if(section!=null && !section.getKeys(false).isEmpty()) {
-            getLogger().warning("Saved fake bot entries are ignored because the PacketEvents-dependent fake-player feature is disabled. Other plugin features will continue loading.");
-        }
     }
     // Paper 1.21.11 no longer exposes a mutable online-player count in ServerListPingEvent.
 
