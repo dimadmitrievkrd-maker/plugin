@@ -750,8 +750,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(!data.getString(path+".status","").equals("pending") || !p.getUniqueId().toString().equals(data.getString(path+".target"))) {msg(s,"Предложение не найдено или адресовано не тебе.");return true;}
             if(cmd.equals("отклонитьбизнес")){data.set(path+".status","declined");saveData();msg(p,"Предложение отклонено.");return true;}
             int price=data.getInt(path+".price");
-            if(diamonds(p)<price){msg(p,"Недостаточно алмазов.");return true;}
-            if(!takeDiamonds(p,price)){msg(p,"Не удалось списать алмазы.");return true;}
+            if(price>0 && diamonds(p)<price){msg(p,"Недостаточно алмазов.");return true;}
+            if(price>0 && !takeDiamonds(p,price)){msg(p,"Не удалось списать алмазы. Проверь обычные алмазы в основном инвентаре.");return true;}
             String key="businesses."+p.getUniqueId();
             data.set(key+".type",data.getString(path+".type")); data.set(key+".player",p.getName());
             data.set(key+".name",data.getString(path+".name")); data.set(key+".registeredBy",data.getString(path+".offeredBy"));
