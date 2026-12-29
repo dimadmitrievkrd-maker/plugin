@@ -63,16 +63,16 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         } else {
             reloadConfig();
         }
-        treasuryKey = new NamespacedKey(this, "treasury_barrel");
-        applicationBoxKey = new NamespacedKey(this, "application_box_barrel");
-        chickenBurgerKey = new NamespacedKey(this, "chicken_burger");
-        ordinaryChickenBurgerKey = new NamespacedKey(this, "ordinary_chicken_burger");
-        lettuceSeedKey = new NamespacedKey(this, "lettuce_seeds");
-        lettuceKey = new NamespacedKey(this, "lettuce");
-        sauceKey = new NamespacedKey(this, "burger_sauce");
-        rawBunKey = new NamespacedKey(this, "raw_bun");
-        toastedBunKey = new NamespacedKey(this, "toasted_bun");
-        cafeStockKey=new NamespacedKey(this,"cafe_stock"); cafeIncomeKey=new NamespacedKey(this,"cafe_income"); cafeKitchenKey=new NamespacedKey(this,"cafe_kitchen"); cafeSellerKey=new NamespacedKey(this,"cafe_seller"); oilKey=new NamespacedKey(this,"sunflower_oil"); slicesKey=new NamespacedKey(this,"potato_slices"); friesKey=new NamespacedKey(this,"cafe_fries"); fryerKey=new NamespacedKey(this,"cafe_fryer");
+        treasuryKey = new NamespacedKey("prisoneconomy", "treasury_barrel");
+        applicationBoxKey = new NamespacedKey("prisoneconomy", "application_box_barrel");
+        chickenBurgerKey = new NamespacedKey("prisoneconomy", "chicken_burger");
+        ordinaryChickenBurgerKey = new NamespacedKey("prisoneconomy", "ordinary_chicken_burger");
+        lettuceSeedKey = new NamespacedKey("prisoneconomy", "lettuce_seeds");
+        lettuceKey = new NamespacedKey("prisoneconomy", "lettuce");
+        sauceKey = new NamespacedKey("prisoneconomy", "burger_sauce");
+        rawBunKey = new NamespacedKey("prisoneconomy", "raw_bun");
+        toastedBunKey = new NamespacedKey("prisoneconomy", "toasted_bun");
+        cafeStockKey=new NamespacedKey("prisoneconomy","cafe_stock"); cafeIncomeKey=new NamespacedKey("prisoneconomy","cafe_income"); cafeKitchenKey=new NamespacedKey("prisoneconomy","cafe_kitchen"); cafeSellerKey=new NamespacedKey("prisoneconomy","cafe_seller"); oilKey=new NamespacedKey("prisoneconomy","sunflower_oil"); slicesKey=new NamespacedKey("prisoneconomy","potato_slices"); friesKey=new NamespacedKey("prisoneconomy","cafe_fries"); fryerKey=new NamespacedKey("prisoneconomy","cafe_fryer");
         registerBurgerRecipes();
         dataFile = new File(getDataFolder(), "registry.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
@@ -89,7 +89,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         // Retry queued treasury deposits after chunk loads and on server startup.
         Bukkit.getScheduler().runTaskTimer(this, this::flushTreasuryPending, 20L, 20L);
         Bukkit.getScheduler().runTaskTimer(this, this::flushCafePending, 40L, 40L);
-        getLogger().info("PrisonEconomy enabled.");
+        getLogger().info("Diamond SMP enabled.");
     }
 
     @Override public void onDisable() { saveData(); }
@@ -102,7 +102,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         try { data.save(dataFile); } catch (IOException ex) { getLogger().severe("Could not save registry.yml: "+ex.getMessage()); }
     }
     private boolean admin(CommandSender s) { return s.isOp() || s.hasPermission("prisoneconomy.admin"); }
-    private void msg(CommandSender s, String m) { s.sendMessage(ChatColor.GOLD+"[PrisonEconomy] "+ChatColor.RESET+m); }
+    private void msg(CommandSender s, String m) { s.sendMessage(ChatColor.GOLD+"[Diamond SMP] "+ChatColor.RESET+m); }
     private String locString(Location l) { return l.getWorld().getName()+", "+l.getBlockX()+", "+l.getBlockY()+", "+l.getBlockZ(); }
     private int diamonds(Player p) { int n=0; for (ItemStack i:p.getInventory().getStorageContents()) if(i!=null&&i.getType()==Material.DIAMOND)n+=i.getAmount(); return n; }
     private boolean takeDiamonds(Player p,int amount) {
@@ -1050,7 +1050,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(!isTreasuryInventory(e.getInventory()))return;
         if(!(e.getPlayer() instanceof Player player) || !admin(player)) {
             e.setCancelled(true);
-            e.getPlayer().sendMessage(ChatColor.GOLD+"[PrisonEconomy] "+ChatColor.RESET+"Открывать казну могут только администраторы.");
+            e.getPlayer().sendMessage(ChatColor.GOLD+"[Diamond SMP] "+ChatColor.RESET+"Открывать казну могут только администраторы.");
         }
     }
     @EventHandler public void onTreasuryManualTake(InventoryClickEvent e) {
@@ -1084,7 +1084,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             String path="tickets.active."+id; data.set(path+".owner",p.getUniqueId().toString());data.set(path+".expires",now+3600000L);data.set("tickets.cooldown."+p.getUniqueId(),now+3600000L);
             ItemStack ticket=new ItemStack(Material.PAPER); var meta=ticket.getItemMeta();meta.displayName(Component.text("Талон №"+id));
             meta.lore(List.of(Component.text("Владелец: "+p.getName()),Component.text("Действителен 1 час"),Component.text("Для регистрации ИП/ООО и заявки на кредит")));
-            meta.getPersistentDataContainer().set(new NamespacedKey(this,"ticket_id"),org.bukkit.persistence.PersistentDataType.STRING,id);ticket.setItemMeta(meta);
+            meta.getPersistentDataContainer().set(new NamespacedKey("prisoneconomy","ticket_id"),org.bukkit.persistence.PersistentDataType.STRING,id);ticket.setItemMeta(meta);
             giveBack(p,ticket);saveData();msg(p,"Твой талончик: "+id+". Действует 1 час, получить следующий можно через час.");return;
         }
         if(v.getScoreboardTags().contains("prisoneconomy_application_villager")) {
@@ -1153,7 +1153,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     public void onApplicationBoxBarrelOpen(InventoryOpenEvent e) {
         if(isApplicationBoxBarrel(e.getInventory()) && (!(e.getPlayer() instanceof Player p) || !admin(p))) {
             e.setCancelled(true);
-            e.getPlayer().sendMessage(ChatColor.GOLD+"[PrisonEconomy] "+ChatColor.RESET+"Бочка предназначена только для хранения заявлений.");
+            e.getPlayer().sendMessage(ChatColor.GOLD+"[Diamond SMP] "+ChatColor.RESET+"Бочка предназначена только для хранения заявлений.");
         }
     }
     private boolean isApplicationBoxHopper(Inventory inv) {
@@ -1173,7 +1173,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             case WRITTEN_BOOK -> "подписанную книгу";
             default -> "обычную книгу";
         };
-        Component line=Component.text("[PrisonEconomy] Игрок "+sender.getName()+" отправил заявление ("+kind+").");
+        Component line=Component.text("[Diamond SMP] Игрок "+sender.getName()+" отправил заявление ("+kind+").");
         for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
         msg(sender,"Заявление отправлено администраторам.");
     }
@@ -1230,7 +1230,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             case WRITTEN_BOOK -> "подписанную книгу";
             default -> "обычную книгу";
         };
-        Component line=Component.text("[PrisonEconomy] Игрок "+senderName+" отправил заявление ("+kind+") через воронку.");
+        Component line=Component.text("[Diamond SMP] Игрок "+senderName+" отправил заявление ("+kind+") через воронку.");
         for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
         if(sender!=null && sender.isOnline()) msg(sender,"Заявление отправлено администраторам.");
     }
@@ -1777,7 +1777,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     private void alertDiamondMine(Player miner, Location at) {
         String where=at.getWorld().getName()+" "+at.getBlockX()+", "+at.getBlockY()+", "+at.getBlockZ();
-        Component line=Component.text("[PrisonEconomy] Игрок "+miner.getName()+" добыл алмазную руду. Координаты: "+where);
+        Component line=Component.text("[Diamond SMP] Игрок "+miner.getName()+" добыл алмазную руду. Координаты: "+where);
         for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
     }
     private void alertDiamondDeposit(Player player, Inventory inventory, int amount) {
@@ -1786,7 +1786,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         String where=at.getWorld().getName()+" "+at.getBlockX()+", "+at.getBlockY()+", "+at.getBlockZ();
         String label=inventory.getType()==InventoryType.ENDER_CHEST?"эндер-сундук":inventoryLabel(inventory);
         String command="/diamondtp "+at.getWorld().getName()+" "+at.getBlockX()+" "+at.getBlockY()+" "+at.getBlockZ();
-        Component line=Component.text("[PrisonEconomy] "+player.getName()+" положил "+amount+" алм. в "+label+". Координаты: "+where+" ");
+        Component line=Component.text("[Diamond SMP] "+player.getName()+" положил "+amount+" алм. в "+label+". Координаты: "+where+" ");
         line=line.append(Component.text("[ТП К МЕСТУ]").clickEvent(ClickEvent.runCommand(command)));
         for(Player viewer:Bukkit.getOnlinePlayers()) if(admin(viewer)) viewer.sendMessage(line);
     }
@@ -1908,28 +1908,28 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
 
     private void registerBurgerRecipes() {
-        ShapelessRecipe oilRecipe=new ShapelessRecipe(new NamespacedKey(this,"sunflower_oil_recipe"),oil(1)); oilRecipe.addIngredient(2,Material.WHEAT_SEEDS); Bukkit.addRecipe(oilRecipe);
-        ShapelessRecipe slicesRecipe=new ShapelessRecipe(new NamespacedKey(this,"potato_slices_recipe"),slices(3)); slicesRecipe.addIngredient(Material.POTATO); Bukkit.addRecipe(slicesRecipe);
+        ShapelessRecipe oilRecipe=new ShapelessRecipe(new NamespacedKey("prisoneconomy","sunflower_oil_recipe"),oil(1)); oilRecipe.addIngredient(2,Material.WHEAT_SEEDS); Bukkit.addRecipe(oilRecipe);
+        ShapelessRecipe slicesRecipe=new ShapelessRecipe(new NamespacedKey("prisoneconomy","potato_slices_recipe"),slices(3)); slicesRecipe.addIngredient(Material.POTATO); Bukkit.addRecipe(slicesRecipe);
         // Fries are prepared only through the café kitchen GUI; no vanilla furnace recipe is registered.
-        NamespacedKey seedRecipe = new NamespacedKey(this, "lettuce_seed_recipe");
+        NamespacedKey seedRecipe = new NamespacedKey("prisoneconomy", "lettuce_seed_recipe");
         ShapelessRecipe seeds = new ShapelessRecipe(seedRecipe, lettuceSeeds(1));
         seeds.addIngredient(4, Material.WHEAT_SEEDS);
         Bukkit.addRecipe(seeds);
 
-        NamespacedKey sauceRecipe = new NamespacedKey(this, "burger_sauce_recipe");
+        NamespacedKey sauceRecipe = new NamespacedKey("prisoneconomy", "burger_sauce_recipe");
         ShapelessRecipe sauceCraft = new ShapelessRecipe(sauceRecipe, sauce(1));
         sauceCraft.addIngredient(2, Material.EGG);
         Bukkit.addRecipe(sauceCraft);
 
-        NamespacedKey rawBunRecipe = new NamespacedKey(this, "raw_bun_recipe");
+        NamespacedKey rawBunRecipe = new NamespacedKey("prisoneconomy", "raw_bun_recipe");
         ShapelessRecipe buns = new ShapelessRecipe(rawBunRecipe, rawBun(2));
         buns.addIngredient(Material.BREAD);
         Bukkit.addRecipe(buns);
 
-        NamespacedKey burgerRecipe = new NamespacedKey(this, "ordinary_chicken_burger_recipe");
+        NamespacedKey burgerRecipe = new NamespacedKey("prisoneconomy", "ordinary_chicken_burger_recipe");
         Bukkit.removeRecipe(burgerRecipe);
 
-        NamespacedKey cookKey = new NamespacedKey(this, "toast_bun");
+        NamespacedKey cookKey = new NamespacedKey("prisoneconomy", "toast_bun");
         FurnaceRecipe cook = new FurnaceRecipe(cookKey, toastedBun(1),
             new RecipeChoice.ExactChoice(rawBun(1)), 0.1f, 200);
         Bukkit.addRecipe(cook);
