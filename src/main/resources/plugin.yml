@@ -1,9 +1,9 @@
-name: PrisonEconomy
+name: DiamondSMP
 version: 0.1.0
 main: ru.prisoneconomy.PrisonEconomy
 api-version: '1.21'
 author: Server Admin
-description: Prison, contracts, land, villager trading and player exchanges
+description: Diamond SMP server economy, land, cafe and player systems
 commands:
   приватдобавить:
     description: Give a player chest and barrel access in a private region
