@@ -62,6 +62,24 @@ commands:
   bhop:
     description: Toggle admin bunny hop movement mode
     usage: "/bhop"
+  кафе:
+    description: Create and assign cafe territories
+    usage: "/кафе создать <id> or /кафе выдать <id> <ник> <цена|бесплатно> <комиссия%>"
+  продатькафе:
+    description: Offer your cafe for sale
+    usage: "/продатькафе <id> <ник> <цена>"
+  принятькафе:
+    description: Accept a cafe purchase offer
+    usage: "/принятькафе <ID>"
+  отклонитькафе:
+    description: Decline a cafe purchase offer
+    usage: "/отклонитькафе <ID>"
+  забратькафе:
+    description: Admin-only cafe revocation
+    usage: "/забратькафе <id>"
+  кухня:
+    description: Give an admin cafe kitchen table
+    usage: "/кухня"
   chickenburger:
     description: Give the legendary chicken burger item (admin only)
     aliases: [чикенбургер]
