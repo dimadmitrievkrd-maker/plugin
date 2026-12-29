@@ -1,0 +1,57 @@
+# Diamond SMP — Paper Anti-Xray profile
+# Copy the anticheat.anti-xray section below into:
+# config/paper-world-defaults.yml
+# Then fully RESTART the server (do not use /reload).
+#
+# Strong obfuscation profile. Including "air" makes cave-finder/X-ray views
+# much less useful, but can increase CPU/network load and client FPS cost.
+
+anticheat:
+  anti-xray:
+    enabled: true
+    engine-mode: 2
+    hidden-blocks:
+      - air
+      - coal_ore
+      - deepslate_coal_ore
+      - copper_ore
+      - deepslate_copper_ore
+      - raw_copper_block
+      - diamond_ore
+      - deepslate_diamond_ore
+      - emerald_ore
+      - deepslate_emerald_ore
+      - gold_ore
+      - deepslate_gold_ore
+      - iron_ore
+      - deepslate_iron_ore
+      - raw_iron_block
+      - lapis_ore
+      - deepslate_lapis_ore
+      - redstone_ore
+      - deepslate_redstone_ore
+    lava-obscures: true
+    max-block-height: 384
+    replacement-blocks:
+      - chest
+      - barrel
+      - spawner
+      - amethyst_block
+      - andesite
+      - budding_amethyst
+      - calcite
+      - coal_ore
+      - deepslate_coal_ore
+      - deepslate
+      - diorite
+      - dirt
+      - emerald_ore
+      - deepslate_emerald_ore
+      - granite
+      - gravel
+      - oak_planks
+      - smooth_basalt
+      - stone
+      - tuff
+    update-radius: 2
+    use-permission: false
