@@ -2204,6 +2204,58 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
     @EventHandler public void onChat(AsyncPlayerChatEvent e){if(jailed.contains(e.getPlayer().getUniqueId())){e.setCancelled(true);e.getPlayer().sendMessage("Чат заблокирован в тюрьме.");}}
     @EventHandler public void onCommand(PlayerCommandPreprocessEvent e){if(jailed.contains(e.getPlayer().getUniqueId())&&!e.getPlayer().isOp()){e.setCancelled(true);e.getPlayer().sendMessage("Команды заблокированы в тюрьме.");}}
+    // Protect sign interaction and editing inside private regions.
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onProtectedSignInteract(PlayerInteractEvent e) {
+        if(e.getAction()!=Action.RIGHT_CLICK_BLOCK || e.getClickedBlock()==null)return;
+        if(!(e.getClickedBlock().getState() instanceof org.bukkit.block.Sign))return;
+        if(!canBuild(e.getPlayer(),e.getClickedBlock().getLocation())) {
+            e.setCancelled(true);
+            msg(e.getPlayer(),"Нельзя взаимодействовать с табличками в чужом привате.");
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onProtectedSignChange(org.bukkit.event.block.SignChangeEvent e) {
+        if(!canBuild(e.getPlayer(),e.getBlock().getLocation())) {
+            e.setCancelled(true);
+            msg(e.getPlayer(),"Нельзя редактировать таблички в чужом привате.");
+        }
+    }
+    // Prevent players from placing or collecting water/lava with buckets in protected regions.
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onProtectedBucketEmpty(org.bukkit.event.player.PlayerBucketEmptyEvent e) {
+        Location target=e.getBlockClicked().getRelative(e.getBlockFace()).getLocation();
+        if(!canBuild(e.getPlayer(),target)) {
+            e.setCancelled(true);
+            msg(e.getPlayer(),"Нельзя разливать воду или лаву в чужом привате.");
+        }
+    }
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onProtectedBucketFill(org.bukkit.event.player.PlayerBucketFillEvent e) {
+        if(!canBuild(e.getPlayer(),e.getBlockClicked().getLocation())) {
+            e.setCancelled(true);
+            msg(e.getPlayer(),"Нельзя забирать жидкости в чужом привате.");
+        }
+    }
+    // Stop liquid from flowing either out of or into a protected region.
+    @EventHandler(priority=EventPriority.HIGHEST, ignoreCancelled=true)
+    public void onProtectedLiquidFlow(org.bukkit.event.block.BlockFromToEvent e) {
+        if(!canBuildForLocation(e.getBlock().getLocation()) || !canBuildForLocation(e.getToBlock().getLocation())) {
+            e.setCancelled(true);
+        }
+    }
+    private boolean canBuildForLocation(Location at) {
+        ConfigurationSection sec=data.getConfigurationSection("regions");
+        if(sec==null)return true;
+        for(String name:sec.getKeys(false)) {
+            String path="regions."+name;
+            Location[] corners=dataRegion(name);
+            if(corners==null || !inside(at,corners))continue;
+            String type=data.getString(path+".type","region");
+            if(type.equals("region"))return false;
+        }
+        return true;
+    }
     @EventHandler public void onBlockPlace(org.bukkit.event.block.BlockPlaceEvent e) {
         if(!canBuild(e.getPlayer(),e.getBlock().getLocation())){e.setCancelled(true);msg(e.getPlayer(),"Здесь нельзя строить: участок принадлежит другому игроку.");}
     }
