@@ -59,6 +59,9 @@ commands:
     usage: "/shopdel <магазин>"
   kitstart:
     description: Edit the one-time starter kit for first-time players
+  bhop:
+    description: Toggle admin bunny hop movement mode
+    usage: "/bhop"
   chickenburger:
     description: Give the legendary chicken burger item (admin only)
     aliases: [чикенбургер]
