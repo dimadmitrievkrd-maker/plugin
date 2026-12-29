@@ -1,4 +1,4 @@
-name: Build PrisonEconomy
+name: Build Diamond SMP
 on:
   push:
     branches: [main, rewrite/prisoneconomy-clean, rewrite/registry-shops-clean]
@@ -17,6 +17,6 @@ jobs:
         run: mvn -B -DskipTests clean package
       - uses: actions/upload-artifact@v4
         with:
-          name: PrisonEconomy-Paper-1.21.11
-          path: target/PrisonEconomy-*.jar
+          name: Diamond SMP-Paper-1.21.11
+          path: target/Diamond SMP-*.jar
           if-no-files-found: error
