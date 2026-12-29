@@ -17,6 +17,8 @@ jobs:
         run: mvn -B -DskipTests clean package
       - uses: actions/upload-artifact@v4
         with:
-          name: Diamond SMP-Paper-1.21.11
-          path: target/Diamond SMP-*.jar
+          name: DiamondSMP-Paper-1.21.11
+          path: |
+            target/DiamondSMP-*.jar
+            server-config/paper-world-defaults-antixray.yml
           if-no-files-found: error
