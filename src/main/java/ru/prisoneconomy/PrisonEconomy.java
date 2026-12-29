@@ -51,6 +51,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private NamespacedKey lettuceSeedKey, lettuceKey, sauceKey, rawBunKey, toastedBunKey;
     private final Set<String> lettuceCrops = new HashSet<>();
     private final Set<UUID> bhopEnabled = new HashSet<>();
+    private final Map<UUID, Boolean> bhopWasGrounded = new HashMap<>();
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -1880,33 +1881,32 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(jailed.contains(p.getUniqueId()))p.setGameMode(GameMode.ADVENTURE);
         if(!p.hasPlayedBefore()){Location spawn=readLocation("spawn");if(spawn!=null)Bukkit.getScheduler().runTask(this,()->p.teleport(spawn)); Bukkit.getScheduler().runTask(this,()->giveKitStart(p));}
     }
-    @EventHandler public void onQuit(PlayerQuitEvent e){bhopEnabled.remove(e.getPlayer().getUniqueId());lastLocations.put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation().clone());saveData();}
-    @EventHandler(priority=EventPriority.MONITOR, ignoreCancelled=true)
-    public void onBhopJump(org.bukkit.event.player.PlayerJumpEvent event) {
-        Player player=event.getPlayer();
-        if(!bhopEnabled.contains(player.getUniqueId()) || !admin(player)) return;
-        Bukkit.getScheduler().runTask(this,()->{
-            if(!player.isOnline() || !bhopEnabled.contains(player.getUniqueId()) || !admin(player)) return;
+    @EventHandler public void onQuit(PlayerQuitEvent e){UUID id=e.getPlayer().getUniqueId();bhopEnabled.remove(id);bhopWasGrounded.remove(id);lastLocations.put(id,e.getPlayer().getLocation().clone());saveData();}
+
+    @EventHandler public void onMove(PlayerMoveEvent e){
+        if(e.getTo()==null)return;
+        Player player=e.getPlayer();
+        UUID id=player.getUniqueId();
+        lastLocations.put(id,e.getTo().clone());
+        if(!bhopEnabled.contains(id) || !admin(player))return;
+        boolean grounded=player.isOnGround();
+        boolean wasGrounded=bhopWasGrounded.getOrDefault(id,grounded);
+        bhopWasGrounded.put(id,grounded);
+        if(wasGrounded && !grounded && player.getVelocity().getY()>0.1) {
             org.bukkit.util.Vector velocity=player.getVelocity();
             org.bukkit.util.Vector horizontal=new org.bukkit.util.Vector(velocity.getX(),0,velocity.getZ());
             org.bukkit.util.Vector direction;
             if(horizontal.lengthSquared()<0.0025) {
                 direction=player.getLocation().getDirection().setY(0);
-                if(direction.lengthSquared()<0.0025) return;
+                if(direction.lengthSquared()<0.0025)return;
                 direction.normalize();
-            } else {
-                direction=horizontal.normalize();
-            }
-            double currentSpeed=horizontal.length();
-            double boostedSpeed=Math.min(2.35,Math.max(0.48,currentSpeed*1.28+0.10));
+            } else direction=horizontal.clone().normalize();
+            double boostedSpeed=Math.min(2.35,Math.max(0.48,horizontal.length()*1.28+0.10));
             velocity.setX(direction.getX()*boostedSpeed);
             velocity.setZ(direction.getZ()*boostedSpeed);
             player.setVelocity(velocity);
-            player.setFallDistance(0.0f);
-        });
+        }
     }
-
-    @EventHandler public void onMove(PlayerMoveEvent e){if(e.getTo()!=null)lastLocations.put(e.getPlayer().getUniqueId(),e.getTo().clone());}
     @EventHandler public void onChat(AsyncPlayerChatEvent e){if(jailed.contains(e.getPlayer().getUniqueId())){e.setCancelled(true);e.getPlayer().sendMessage("Чат заблокирован в тюрьме.");}}
     @EventHandler public void onCommand(PlayerCommandPreprocessEvent e){if(jailed.contains(e.getPlayer().getUniqueId())&&!e.getPlayer().isOp()){e.setCancelled(true);e.getPlayer().sendMessage("Команды заблокированы в тюрьме.");}}
     @EventHandler public void onBlockPlace(org.bukkit.event.block.BlockPlaceEvent e) {
