@@ -1859,9 +1859,20 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     public void cafeFryerFuel(org.bukkit.event.inventory.FurnaceBurnEvent e){
         if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile))return;
         if(!tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING))return;
-        if(!isOil(e.getFuel())){e.setBurning(false);e.setBurnTime(0);return;}
-        // One oil item burns for exactly three 160-tick fry cycles.
-        e.setBurnTime(480);e.setBurning(true);
+        if(!isOil(e.getFuel())){e.setCancelled(true);return;}
+        // Expand each oil bottle into three short fuel units. Vanilla consumes
+        // one unit per 160-tick fry, so the visible oil stack reaches zero only
+        // after three completed cooking cycles.
+        if(e.getBlock().getState() instanceof org.bukkit.block.Furnace furnace){
+            ItemStack fuel=furnace.getInventory().getFuel();
+            if(isOil(fuel)){
+                int amount=fuel.getAmount();
+                fuel.setAmount(Math.min(64,amount*3));
+                furnace.getInventory().setFuel(fuel);
+            }
+        }
+        e.setBurnTime(160);
+        e.setBurning(true);
     }
     private boolean isOil(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(oilKey,org.bukkit.persistence.PersistentDataType.BYTE);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
