@@ -1659,7 +1659,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         meta.displayName(Component.text("Чикенбургер", net.kyori.adventure.text.format.NamedTextColor.GOLD));
         meta.lore(List.of(
             Component.text("Легендарная еда сервера", net.kyori.adventure.text.format.NamedTextColor.GRAY),
-            Component.text("Сила V — 2 минуты 30 секунд", net.kyori.adventure.text.format.NamedTextColor.RED),
+            Component.text("Сила C — 2 минуты 30 секунд", net.kyori.adventure.text.format.NamedTextColor.RED),
             Component.text("Скорость V — 2 минуты 30 секунд", net.kyori.adventure.text.format.NamedTextColor.AQUA),
             Component.text("ПКМ — съесть", net.kyori.adventure.text.format.NamedTextColor.YELLOW)
         ));
@@ -1677,7 +1677,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(!held.getItemMeta().getPersistentDataContainer().has(chickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE)) return;
         e.setCancelled(true);
         Player player=e.getPlayer();
-        player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH,3000,4,false,true,true));
+        player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH,3000,99,false,true,true));
         player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED,3000,4,false,true,true));
         if(player.getGameMode()!=GameMode.CREATIVE) {
             if(held.getAmount()<=1) {
@@ -1686,7 +1686,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             } else held.setAmount(held.getAmount()-1);
         }
         player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
-        msg(player,"Чикенбургер съеден: Сила V и Скорость V на 2:30.");
+        msg(player,"Чикенбургер съеден: Сила 100 и Скорость V на 2:30.");
     }
 
     private void giveKitStart(Player player) {
