@@ -898,25 +898,31 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         e.setCancelled(true);
         if(!(e.getWhoClicked() instanceof Player p)||e.getRawSlot()<0||e.getRawSlot()>=27)return;
         if(!cafeOwner(h.id,p)||!h.id.equals(cafeAt(p.getLocation())))return;
+        completeCafeCooking(h.id);
         int slot=e.getRawSlot();
+        String base="cafes."+h.id+".fryer.",q="cafes."+h.id+".kitchenCooking.";
         if(slot==16){
+            if(data.getLong(q+"burgerUntil",0)>0){msg(p,"Чикенбургер ещё готовится.");return;}
             ItemStack[] req={toastedBun(2),lettuce(1),new ItemStack(Material.COOKED_CHICKEN),sauce(1)};
             for(ItemStack r:req)if(countSimilar(p,r)<r.getAmount()){msg(p,"Не хватает ингредиентов для чикенбургера.");return;}
             for(ItemStack r:req)removeSimilar(p,r);
-            giveCafeItem(p,createOrdinaryChickenBurger(1));msg(p,"Чикенбургер приготовлен.");return;
-        }
-        String base="cafes."+h.id+".fryer.";
-        if(slot==19){
+            data.set(q+"burgerUntil",System.currentTimeMillis()+10000L);saveData();msg(p,"Чикенбургер готовится. Подожди 10 секунд.");
+        }else if(slot==18){
+            int ready=data.getInt("cafes."+h.id+".kitchenReady.burgers",0);
+            if(ready<1){msg(p,"Чикенбургер ещё не готов.");return;}
+            data.set("cafes."+h.id+".kitchenReady.burgers",ready-1);saveData();giveCafeItem(p,createOrdinaryChickenBurger(1));msg(p,"Чикенбургер выдан.");
+        }else if(slot==19){
             if(removeCustom(p,oilKey)){data.set(base+"oil",data.getInt(base+"oil",0)+3);saveData();msg(p,"Масло добавлено: +3 приготовления.");}
             else msg(p,"В инвентаре нет подсолнечного масла.");
         }else if(slot==21){
             if(removeCustom(p,slicesKey)){data.set(base+"slices",data.getInt(base+"slices",0)+1);saveData();msg(p,"Картофельные дольки добавлены.");}
             else msg(p,"В инвентаре нет картофельных долек.");
         }else if(slot==23){
+            if(data.getLong(q+"friesUntil",0)>0){msg(p,"Картошка фри ещё жарится.");return;}
             int oil=data.getInt(base+"oil",0),slicesCount=data.getInt(base+"slices",0);
             if(oil<1){msg(p,"Сначала пополни масло.");return;}
             if(slicesCount<1){msg(p,"Сначала добавь картофельные дольки.");return;}
-            data.set(base+"oil",oil-1);data.set(base+"slices",slicesCount-1);data.set(base+"ready",data.getInt(base+"ready",0)+1);saveData();msg(p,"Картошка фри приготовлена. Забери её в окне кухни.");
+            data.set(base+"oil",oil-1);data.set(base+"slices",slicesCount-1);data.set(q+"friesUntil",System.currentTimeMillis()+10000L);saveData();msg(p,"Картошка фри жарится. Подожди 10 секунд.");
         }else if(slot==25){
             int ready=data.getInt(base+"ready",0);
             if(ready<1){msg(p,"Готовой картошки фри пока нет.");return;}
@@ -927,15 +933,49 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private int countSimilar(Player p,ItemStack wanted){int n=0;for(ItemStack it:p.getInventory().getStorageContents())if(it!=null&&it.isSimilar(wanted))n+=it.getAmount();return n;}
     private void removeSimilar(Player p,ItemStack wanted){int left=wanted.getAmount();for(int i=0;i<36&&left>0;i++){ItemStack it=p.getInventory().getItem(i);if(it==null||!it.isSimilar(wanted))continue;int take=Math.min(left,it.getAmount());it.setAmount(it.getAmount()-take);left-=take;if(it.getAmount()==0)p.getInventory().setItem(i,null);}}
     private boolean removeCustom(Player p,NamespacedKey key){for(int i=0;i<36;i++){ItemStack it=p.getInventory().getItem(i);if(it==null||!it.hasItemMeta()||!it.getItemMeta().getPersistentDataContainer().has(key,org.bukkit.persistence.PersistentDataType.BYTE))continue;it.setAmount(it.getAmount()-1);if(it.getAmount()<=0)p.getInventory().setItem(i,null);return true;}return false;}
+    private void completeCafeCooking(String id){
+        String q="cafes."+id+".kitchenCooking.";
+        long now=System.currentTimeMillis();
+        if(data.getLong(q+"burgerUntil",0)>0&&data.getLong(q+"burgerUntil",0)<=now){
+            data.set("cafes."+id+".kitchenReady.burgers",data.getInt("cafes."+id+".kitchenReady.burgers",0)+1);
+            data.set(q+"burgerUntil",0L);
+        }
+        if(data.getLong(q+"friesUntil",0)>0&&data.getLong(q+"friesUntil",0)<=now){
+            data.set("cafes."+id+".fryer.ready",data.getInt("cafes."+id+".fryer.ready",0)+1);
+            data.set(q+"friesUntil",0L);
+        }
+    }
+    private int cookingSeconds(long until){return until<=0?0:(int)Math.max(1,Math.ceil((until-System.currentTimeMillis())/1000.0));}
+    private void refreshKitchenTimer(Player p,String id){
+        Bukkit.getScheduler().runTaskTimer(this,task->{
+            if(!p.isOnline()||!(p.getOpenInventory().getTopInventory().getHolder() instanceof CafeMenuHolder h)||!h.kind.equals("kitchen")||!h.id.equals(id)){task.cancel();return;}
+            completeCafeCooking(id);
+            String q="cafes."+id+".kitchenCooking.";
+            long burgerUntil=data.getLong(q+"burgerUntil",0),friesUntil=data.getLong(q+"friesUntil",0);
+            Inventory inv=p.getOpenInventory().getTopInventory();
+            inv.setItem(16,menuButton(Material.COOKED_CHICKEN,burgerUntil>0?"Готовится: "+cookingSeconds(burgerUntil)+" сек.":"Начать чикенбургер","Готово: "+data.getInt("cafes."+id+".kitchenReady.burgers",0)));
+            inv.setItem(18,menuButton(Material.COOKED_CHICKEN,"Забрать чикенбургер","Готово: "+data.getInt("cafes."+id+".kitchenReady.burgers",0)));
+            String base="cafes."+id+".fryer.";
+            inv.setItem(23,menuButton(Material.FURNACE,friesUntil>0?"Жарится: "+cookingSeconds(friesUntil)+" сек.":"Начать жарку","Масло: "+data.getInt(base+"oil",0)+" | Дольки: "+data.getInt(base+"slices",0)));
+            inv.setItem(25,menuButton(Material.BAKED_POTATO,"Забрать фри","Готово: "+data.getInt(base+"ready",0)));
+            if(burgerUntil==0&&friesUntil==0)task.cancel();
+        },0L,20L);
+    }
     private void openCafeKitchen(Player p,String id){
+        completeCafeCooking(id);
         Inventory inv=Bukkit.createInventory(new CafeMenuHolder(id,"kitchen"),27,Component.text("Кухня кафе"));
-        inv.setItem(10,toastedBun(2));inv.setItem(11,lettuce(1));inv.setItem(12,new ItemStack(Material.COOKED_CHICKEN));inv.setItem(13,sauce(1));inv.setItem(16,createOrdinaryChickenBurger(1));
-        String base="cafes."+id+".fryer.";int oil=data.getInt(base+"oil",0),slicesCount=data.getInt(base+"slices",0),ready=data.getInt(base+"ready",0);
+        inv.setItem(10,toastedBun(2));inv.setItem(11,lettuce(1));inv.setItem(12,new ItemStack(Material.COOKED_CHICKEN));inv.setItem(13,sauce(1));
+        String base="cafes."+id+".fryer.",q="cafes."+id+".kitchenCooking.";
+        int oil=data.getInt(base+"oil",0),slicesCount=data.getInt(base+"slices",0),ready=data.getInt(base+"ready",0);
+        long burgerUntil=data.getLong(q+"burgerUntil",0),friesUntil=data.getLong(q+"friesUntil",0);
+        inv.setItem(16,menuButton(Material.COOKED_CHICKEN,burgerUntil>0?"Готовится: "+cookingSeconds(burgerUntil)+" сек.":"Начать чикенбургер","Готово: "+data.getInt("cafes."+id+".kitchenReady.burgers",0)));
+        inv.setItem(18,menuButton(Material.COOKED_CHICKEN,"Забрать чикенбургер","Готово: "+data.getInt("cafes."+id+".kitchenReady.burgers",0)));
         inv.setItem(19,menuButton(Material.HONEY_BOTTLE,"Пополнить масло","В инвентаре: "+countCustom(p,oilKey)+" | В баке: "+oil+" порц."));
         inv.setItem(21,menuButton(Material.POTATO,"Добавить дольки","В инвентаре: "+countCustom(p,slicesKey)+" | В аппарате: "+slicesCount));
-        inv.setItem(23,menuButton(Material.FURNACE,"Начать жарку","Масло: "+oil+" | Дольки: "+slicesCount));
+        inv.setItem(23,menuButton(Material.FURNACE,friesUntil>0?"Жарится: "+cookingSeconds(friesUntil)+" сек.":"Начать жарку","Масло: "+oil+" | Дольки: "+slicesCount));
         inv.setItem(25,menuButton(Material.BAKED_POTATO,"Забрать фри","Готово: "+ready));
         p.openInventory(inv);
+        if(burgerUntil>0||friesUntil>0)refreshKitchenTimer(p,id);
     }
     private int countCustom(Player p,NamespacedKey key){int n=0;for(ItemStack it:p.getInventory().getStorageContents())if(it!=null&&it.hasItemMeta()&&it.getItemMeta().getPersistentDataContainer().has(key,org.bukkit.persistence.PersistentDataType.BYTE))n+=it.getAmount();return n;}
     private ItemStack menuButton(Material mat,String name,String lore){ItemStack i=new ItemStack(mat);var m=i.getItemMeta();m.displayName(Component.text(name));m.lore(List.of(Component.text(lore)));i.setItemMeta(m);return i;}
