@@ -1,5 +1,4 @@
 name: PrisonEconomy
-softdepend: [voicechat]
 version: 0.1.0
 main: ru.prisoneconomy.PrisonEconomy
 api-version: '1.21'
@@ -145,9 +144,6 @@ commands:
     description: Open a player trade
     aliases: [trade]
     usage: /трейд <ник>
-  bot:
-    description: Create or remove fake player NPCs
-    usage: /bot <create <name>|remove <name>|list>
   spawn:
     description: Teleport to server spawn
   tpa:
