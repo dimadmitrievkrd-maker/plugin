@@ -1855,6 +1855,23 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private boolean isFries(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(friesKey,org.bukkit.persistence.PersistentDataType.BYTE);}
     private void giveFryer(Player p){String id=cafeAt(p.getLocation());if(id==null||!cafeOwner(id,p)){msg(p,"Фритюрницу можно получить только внутри своего кафе.");return;}ItemStack i=new ItemStack(Material.FURNACE);var m=i.getItemMeta();m.displayName(Component.text("Фритюрница кафе"));m.getPersistentDataContainer().set(fryerKey,org.bukkit.persistence.PersistentDataType.STRING,id);i.setItemMeta(m);giveCafeItem(p,i);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true) public void placeFryer(org.bukkit.event.block.BlockPlaceEvent e){ItemStack i=e.getItemInHand();if(i==null||!i.hasItemMeta())return;String id=i.getItemMeta().getPersistentDataContainer().get(fryerKey,org.bukkit.persistence.PersistentDataType.STRING);if(id==null)return;if(!cafeOwner(id,e.getPlayer())||!id.equals(cafeAt(e.getBlockPlaced().getLocation()))){e.setCancelled(true);msg(e.getPlayer(),"Фритюрницу можно ставить только в своём кафе.");return;}if(e.getBlockPlaced().getState() instanceof org.bukkit.block.TileState t){t.getPersistentDataContainer().set(fryerKey,org.bukkit.persistence.PersistentDataType.STRING,id);t.update();}}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void cafeFryerFuel(org.bukkit.event.inventory.FurnaceBurnEvent e){
+        if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile))return;
+        if(!tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING))return;
+        if(!isOil(e.getFuel())){e.setBurning(false);e.setBurnTime(0);return;}
+        // One oil item burns for exactly three 160-tick fry cycles.
+        e.setBurnTime(480);e.setBurning(true);
+    }
+    private boolean isOil(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(oilKey,org.bukkit.persistence.PersistentDataType.BYTE);}
+    @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
+    public void cafeFryerSmelt(org.bukkit.event.inventory.FurnaceSmeltEvent e){
+        if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile))return;
+        if(!tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING))return;
+        ItemStack src=e.getSource();
+        if(src==null||!src.hasItemMeta()||!src.getItemMeta().getPersistentDataContainer().has(slicesKey,org.bukkit.persistence.PersistentDataType.BYTE)){e.setResult(new ItemStack(Material.AIR));return;}
+        e.setResult(fries(1));
+    }
     private String cropId(Location location) {
         return location.getWorld().getName()+":"+location.getBlockX()+":"+location.getBlockY()+":"+location.getBlockZ();
     }
