@@ -1858,7 +1858,9 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void cafeFryerFuel(org.bukkit.event.inventory.FurnaceBurnEvent e){
         if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile))return;
-        if(!tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING))return;
+        boolean isFryer=tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING);
+        // Sunflower oil is reserved for the café fryer; it must not work in an ordinary furnace.
+        if(!isFryer){if(isOil(e.getFuel()))e.setCancelled(true);return;}
         if(!isOil(e.getFuel())){e.setCancelled(true);return;}
         // Expand each oil bottle into three short fuel units. Vanilla consumes
         // one unit per 160-tick fry, so the visible oil stack reaches zero only
@@ -1883,13 +1885,22 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private boolean isOil(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(oilKey,org.bukkit.persistence.PersistentDataType.BYTE);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void cafeFryerSmelt(org.bukkit.event.inventory.FurnaceSmeltEvent e){
+        ItemStack src=e.getSource();
+        boolean isSlices=src!=null&&src.hasItemMeta()
+            &&src.getItemMeta().getPersistentDataContainer().has(slicesKey,org.bukkit.persistence.PersistentDataType.BYTE);
+        boolean isFryResult=isFries(e.getResult());
         if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile)
             || !tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING)) {
+            // Do not interfere with ordinary furnace recipes; block only the custom fries recipe.
+            if(isSlices||isFryResult)e.setCancelled(true);
+            return;
+        }
+        String cafeId=tile.getPersistentDataContainer().get(fryerKey,org.bukkit.persistence.PersistentDataType.STRING);
+        String currentCafe=cafeAt(e.getBlock().getLocation());
+        if(cafeId==null||!cafeId.equals(currentCafe)||!isSlices){
             e.setCancelled(true);
             return;
         }
-        ItemStack src=e.getSource();
-        if(src==null||!src.hasItemMeta()||!src.getItemMeta().getPersistentDataContainer().has(slicesKey,org.bukkit.persistence.PersistentDataType.BYTE)){e.setResult(new ItemStack(Material.AIR));return;}
         e.setResult(fries(1));
     }
     private String cropId(Location location) {
