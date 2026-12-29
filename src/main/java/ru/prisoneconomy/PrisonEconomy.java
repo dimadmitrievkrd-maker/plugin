@@ -1866,9 +1866,15 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(e.getBlock().getState() instanceof org.bukkit.block.Furnace furnace){
             ItemStack fuel=furnace.getInventory().getFuel();
             if(isOil(fuel)){
-                int amount=fuel.getAmount();
-                fuel.setAmount(Math.min(64,amount*3));
-                furnace.getInventory().setFuel(fuel);
+                byte state=fuel.getItemMeta().getPersistentDataContainer().getOrDefault(oilKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);
+                if(state==1){
+                    int amount=fuel.getAmount();
+                    fuel.setAmount(Math.min(64,amount*3));
+                    var meta=fuel.getItemMeta();
+                    meta.getPersistentDataContainer().set(oilKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)2);
+                    fuel.setItemMeta(meta);
+                    furnace.getInventory().setFuel(fuel);
+                }
             }
         }
         e.setBurnTime(160);
