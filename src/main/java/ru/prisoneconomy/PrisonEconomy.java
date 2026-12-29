@@ -49,6 +49,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private NamespacedKey chickenBurgerKey;
     private NamespacedKey ordinaryChickenBurgerKey;
     private NamespacedKey lettuceSeedKey, lettuceKey, sauceKey, rawBunKey, toastedBunKey;
+    private NamespacedKey cafeStockKey,cafeIncomeKey,cafeKitchenKey,cafeSellerKey;
     private final Set<String> lettuceCrops = new HashSet<>();
     private final Set<UUID> bhopEnabled = new HashSet<>();
     private final Map<UUID, Boolean> bhopWasGrounded = new HashMap<>();
@@ -70,6 +71,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         sauceKey = new NamespacedKey(this, "burger_sauce");
         rawBunKey = new NamespacedKey(this, "raw_bun");
         toastedBunKey = new NamespacedKey(this, "toasted_bun");
+        cafeStockKey=new NamespacedKey(this,"cafe_stock"); cafeIncomeKey=new NamespacedKey(this,"cafe_income"); cafeKitchenKey=new NamespacedKey(this,"cafe_kitchen"); cafeSellerKey=new NamespacedKey(this,"cafe_seller");
         registerBurgerRecipes();
         dataFile = new File(getDataFolder(), "registry.yml");
         data = YamlConfiguration.loadConfiguration(dataFile);
@@ -77,7 +79,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","shopdel","kitstart","chickenburger","обычныйчикенбургер","bhop")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","shopdel","kitstart","chickenburger","обычныйчикенбургер","bhop","кафе","продатькафе","принятькафе","отклонитькафе","забратькафе","кухня")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -85,6 +87,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         Bukkit.getPluginManager().registerEvents(this, this);
         // Retry queued treasury deposits after chunk loads and on server startup.
         Bukkit.getScheduler().runTaskTimer(this, this::flushTreasuryPending, 20L, 20L);
+        Bukkit.getScheduler().runTaskTimer(this, this::flushCafePending, 40L, 40L);
         getLogger().info("PrisonEconomy enabled.");
     }
 
@@ -218,19 +221,23 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
 
         if(cmd.equals("житель")) {
- if(!admin(s))return deny(s);
- if(!(s instanceof Player p)){msg(s,"Команда только в игре.");return true;}
- if(a.length==0){openVillagerSetup(p);return true;}
- if(a.length==1 && (a[0].equalsIgnoreCase("талончик")||a[0].equalsIgnoreCase("заявление"))){
-  String kind=a[0].equalsIgnoreCase("талончик")?"ticket":"application";
-  org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);
-  v.setAI(false);v.setAware(false);v.setCollidable(false);v.setInvulnerable(true);v.setPersistent(true);v.setRemoveWhenFarAway(false);v.setCanPickupItems(false);
-  v.addScoreboardTag("prisoneconomy_"+kind+"_villager");
-  v.setCustomNameVisible(true);v.setCustomName(kind.equals("ticket")?ChatColor.GOLD+"Выдача талончиков":ChatColor.GREEN+"Подача заявлений");
-  msg(p,kind.equals("ticket")?"Житель талончиков создан.":"Житель заявлений создан. Перезарядка книги — 20 минут.");return true;
- }
- return usage(s,"/житель [талончик|заявление]");
-}
+            if(!(s instanceof Player p)){msg(s,"Команда только в игре.");return true;}
+            if(a.length>0&&a[0].equalsIgnoreCase("продавец")) {
+                if(a.length==2&&a[1].equalsIgnoreCase("цены")){openCafePrices(p);return true;}
+                if(a.length==1){spawnCafeSeller(p);return true;}
+                return usage(s,"/житель продавец [цены]");
+            }
+            if(!admin(s))return deny(s);
+            if(a.length==0){openVillagerSetup(p);return true;}
+            if(a.length==1&&(a[0].equalsIgnoreCase("талончик")||a[0].equalsIgnoreCase("заявление"))){
+                String kind=a[0].equalsIgnoreCase("талончик")?"ticket":"application";
+                org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);
+                v.setAI(false);v.setAware(false);v.setCollidable(false);v.setInvulnerable(true);v.setPersistent(true);v.setRemoveWhenFarAway(false);v.setCanPickupItems(false);
+                v.addScoreboardTag("prisoneconomy_"+kind+"_villager");v.setCustomNameVisible(true);v.setCustomName(kind.equals("ticket")?ChatColor.GOLD+"Выдача талончиков":ChatColor.GREEN+"Подача заявлений");
+                msg(p,kind.equals("ticket")?"Житель талончиков создан.":"Житель заявлений создан.");return true;
+            }
+            return usage(s,"/житель [талончик|заявление|продавец [цены]]");
+        }
         if(cmd.equals("ящикзаявлений")) {
             if(!admin(s)) return deny(s);
             if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
@@ -796,12 +803,56 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             msg(p,"Франшиза ООО «"+data.getString(path+".companyName")+"» оформлена. Ты не становишься владельцем ООО.");
             msg(companyOwner,p.getName()+" купил франшизу за "+price+" алм."); return true;
         }
+        if(cmd.equals("кафе")) {
+            if(!admin(s))return deny(s);
+            if(!(s instanceof Player p))return true;
+            if(a.length==2&&a[0].equalsIgnoreCase("создать")) {
+                String id=a[1].toLowerCase(Locale.ROOT);if(!id.matches("[a-z0-9_-]{1,24}")||data.contains("cafes."+id)){msg(p,"Некорректный или занятый ID.");return true;}
+                Location x=pos1.get(p.getUniqueId()),y=pos2.get(p.getUniqueId());if(x==null||y==null||x.getWorld()!=y.getWorld()){msg(p,"Сначала выдели территорию через /pos1 и /pos2.");return true;}
+                String q="cafes."+id;data.set(q+".world",x.getWorld().getName());data.set(q+".x1",Math.min(x.getBlockX(),y.getBlockX()));data.set(q+".x2",Math.max(x.getBlockX(),y.getBlockX()));data.set(q+".y1",Math.min(x.getBlockY(),y.getBlockY()));data.set(q+".y2",Math.max(x.getBlockY(),y.getBlockY()));data.set(q+".z1",Math.min(x.getBlockZ(),y.getBlockZ()));data.set(q+".z2",Math.max(x.getBlockZ(),y.getBlockZ()));data.set(q+".owner","");data.set(q+".sellers",new ArrayList<String>());data.set(q+".price",5);saveData();msg(p,"Кафе создано. Выдать: /кафе выдать "+id+" <ник> <цена|бесплатно> <комиссия%>.");return true;
+            }
+            if(a.length==5&&a[0].equalsIgnoreCase("выдать")) {
+                String q="cafes."+a[1];if(!data.contains(q+".world")){msg(p,"Кафе не найдено.");return true;}
+                OfflinePlayer t=Bukkit.getOfflinePlayer(a[2]);if(t.getName()==null||!isCafeBusiness(t.getUniqueId())){msg(p,"Получатель должен иметь ИП или ООО.");return true;}
+                if(!data.getString(q+".owner","").isBlank()){msg(p,"Кафе уже выдано.");return true;}
+                int price,fee;try{price=a[3].equalsIgnoreCase("бесплатно")?0:Integer.parseInt(a[3]);fee=Integer.parseInt(a[4].replace("%",""));if(price<0||price>1000000||fee<0||fee>100)throw new Exception();}catch(Exception ex){msg(p,"Укажи цену или «бесплатно» и комиссию 0–100%.");return true;}
+                Player buyer=t.getPlayer();if(price>0&&(buyer==null||diamonds(buyer)<price)){msg(p,"Игрок должен быть онлайн и иметь нужные алмазы.");return true;}if(price>0&&!takeDiamonds(buyer,price)){msg(p,"Не удалось списать алмазы.");return true;}
+                data.set(q+".owner",t.getUniqueId().toString());data.set(q+".commission",fee);data.set(q+".pricePaid",price);saveData();if(price>0)depositTreasuryDiamonds(price);msg(p,"Кафе выдано "+t.getName()+". Комиссия: "+fee+"%.");if(buyer!=null)msg(buyer,"Тебе выдано кафе "+a[1]+". Встань внутри него и напиши /житель продавец.");return true;
+            }
+            return usage(s,"/кафе создать <id> | /кафе выдать <id> <ник> <цена|бесплатно> <комиссия%>");
+        }
+        if(cmd.equals("забратькафе")){if(!admin(s))return deny(s);if(a.length!=1)return usage(s,"/забратькафе <id>");String q="cafes."+a[0];if(!data.contains(q+".world")){msg(s,"Кафе не найдено.");return true;}for(String u:data.getStringList(q+".sellers"))try{org.bukkit.entity.Entity e=Bukkit.getEntity(UUID.fromString(u));if(e!=null)e.remove();}catch(Exception ignored){}data.set(q+".owner","");data.set(q+".sellers",new ArrayList<String>());saveData();msg(s,"Кафе изъято.");return true;}
+        if(cmd.equals("продатькафе")){if(!(s instanceof Player p)||a.length!=3)return usage(s,"/продатькафе <id> <ник> <цена>");String q="cafes."+a[0];if(!p.getUniqueId().toString().equals(data.getString(q+".owner",""))){msg(p,"Это не твоё кафе.");return true;}Player buyer=Bukkit.getPlayerExact(a[1]);if(buyer==null||buyer.equals(p)||!isBusiness(buyer)){msg(p,"Покупатель должен быть онлайн и иметь ИП или ООО.");return true;}int price;try{price=Integer.parseInt(a[2]);if(price<1||price>1000000)throw new Exception();}catch(Exception ex){msg(p,"Неверная цена.");return true;}String id=UUID.randomUUID().toString().substring(0,8),o="cafeOffers."+id;data.set(o+".cafe",a[0]);data.set(o+".seller",p.getUniqueId().toString());data.set(o+".buyer",buyer.getUniqueId().toString());data.set(o+".price",price);data.set(o+".status","pending");saveData();msg(p,"Предложение #"+id+" отправлено.");msg(buyer,"Тебе предлагают кафе "+a[0]+" за "+price+" алм. /принятькафе "+id+" или /отклонитькафе "+id);return true;}
+        if(cmd.equals("принятькафе")||cmd.equals("отклонитькафе")){if(!(s instanceof Player p)||a.length!=1)return usage(s,"/"+cmd+" <ID>");String o="cafeOffers."+a[0],id=data.getString(o+".cafe",""),q="cafes."+id;if(!data.getString(o+".status","").equals("pending")||!p.getUniqueId().toString().equals(data.getString(o+".buyer",""))){msg(p,"Предложение не найдено.");return true;}if(cmd.equals("отклонитькафе")){data.set(o+".status","declined");saveData();msg(p,"Отказано.");return true;}if(!isBusiness(p)||!data.getString(o+".seller","").equals(data.getString(q+".owner",""))){msg(p,"Нужен действующий ИП/ООО, владелец не должен измениться.");return true;}int price=data.getInt(o+".price");if(diamonds(p)<price||!takeDiamonds(p,price)){msg(p,"Недостаточно алмазов.");return true;}UUID old=UUID.fromString(data.getString(o+".seller"));data.set(q+".owner",p.getUniqueId().toString());data.set(o+".status","accepted");saveData();Player seller=Bukkit.getPlayer(old);if(seller!=null)giveDiamonds(seller,price);else data.set(q+".sellerPaymentPending",data.getInt(q+".sellerPaymentPending",0)+price);saveData();msg(p,"Кафе куплено. Продавцы и бочки сохранены.");if(seller!=null)msg(seller,"Кафе продано за "+price+" алм.");return true;}
+        if(cmd.equals("кухня")){if(!admin(s))return deny(s);if(!(s instanceof Player p))return true;ItemStack it=new ItemStack(Material.CRAFTING_TABLE);var m=it.getItemMeta();m.displayName(Component.text("Кухонный стол кафе"));m.getPersistentDataContainer().set(cafeKitchenKey,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);it.setItemMeta(m);giveCafeItem(p,it);msg(p,"Стол выдан. Поставь внутри кафе.");return true;}
         if(cmd.equals("ipoooreg")){if(!admin(s))return deny(s);return usage(s,"/ип <ник> <название> [цена] или /ооо <ник> <название> [цена]");}
         if(cmd.equals("diamondlist")){if(!admin(s))return deny(s);scanLoadedContainers(s);return true;}
         return true;
     }
 
 
+
+
+    private boolean isCafeBusiness(UUID id){String t=data.getString("businesses."+id+".type","");return t.equals("ИП")||t.equals("ООО");}
+    private String cafeAt(Location l){ConfigurationSection c=data.getConfigurationSection("cafes");if(c==null)return null;for(String id:c.getKeys(false)){String q="cafes."+id;World w=Bukkit.getWorld(data.getString(q+".world",""));if(w==null||w!=l.getWorld()||data.getString(q+".owner","").isBlank())continue;Location[] b={new Location(w,data.getInt(q+".x1"),data.getInt(q+".y1"),data.getInt(q+".z1")),new Location(w,data.getInt(q+".x2"),data.getInt(q+".y2"),data.getInt(q+".z2"))};if(inside(l,b))return id;}return null;}
+    private boolean cafeOwner(String id,Player p){return p.getUniqueId().toString().equals(data.getString("cafes."+id+".owner",""));}
+    private void giveCafeItem(Player p,ItemStack i){Map<Integer,ItemStack> o=p.getInventory().addItem(i);for(ItemStack x:o.values())p.getWorld().dropItemNaturally(p.getLocation(),x);}
+    private ItemStack cafeBarrel(String id,boolean income){ItemStack i=new ItemStack(Material.BARREL);var m=i.getItemMeta();m.displayName(Component.text(income?"Бочка заработка кафе":"Склад еды кафе"));m.getPersistentDataContainer().set(income?cafeIncomeKey:cafeStockKey,org.bukkit.persistence.PersistentDataType.STRING,id);i.setItemMeta(m);return i;}
+    private static class CafeMenuHolder implements InventoryHolder{final String id;final String kind;CafeMenuHolder(String i,String k){id=i;kind=k;}public Inventory getInventory(){return null;}}
+    private void spawnCafeSeller(Player p){String id=cafeAt(p.getLocation());if(id==null||!cafeOwner(id,p)){msg(p,"Продавцов можно создавать только внутри своего кафе.");return;}List<String> ids=new ArrayList<>(data.getStringList("cafes."+id+".sellers"));ids.removeIf(u->{try{return Bukkit.getEntity(UUID.fromString(u))==null;}catch(Exception e){return true;}});if(ids.size()>=2){msg(p,"В кафе максимум два продавца.");return;}org.bukkit.entity.Villager v=(org.bukkit.entity.Villager)p.getWorld().spawnEntity(p.getLocation(),org.bukkit.entity.EntityType.VILLAGER);v.setAI(false);v.setAware(false);v.setInvulnerable(true);v.setPersistent(true);v.setRemoveWhenFarAway(false);v.setCustomNameVisible(true);v.setCustomName(ChatColor.GOLD+"Кафе — продавец");v.getPersistentDataContainer().set(cafeSellerKey,org.bukkit.persistence.PersistentDataType.STRING,id);ids.add(v.getUniqueId().toString());data.set("cafes."+id+".sellers",ids);if(ids.size()==1){giveCafeItem(p,cafeBarrel(id,false));giveCafeItem(p,cafeBarrel(id,true));}saveData();msg(p,"Продавец создан ("+ids.size()+"/2).");}
+    private void openCafePrices(Player p){String id=cafeAt(p.getLocation());if(id==null||!cafeOwner(id,p)){msg(p,"Ты должен находиться в своём кафе.");return;}Inventory inv=Bukkit.createInventory(new CafeMenuHolder(id,"price"),27,Component.text("Цена чикенбургера"));int[] v={1,2,4,8,16,32,64};for(int n=0;n<7;n++){ItemStack d=new ItemStack(Material.DIAMOND,v[n]);var m=d.getItemMeta();m.displayName(Component.text(v[n]+" алм."));d.setItemMeta(m);inv.setItem(10+n,d);}p.openInventory(inv);}
+    private Inventory cafeInventory(String id,String kind){String q="cafes."+id+"."+kind;if(!data.contains(q+".world"))return null;World w=Bukkit.getWorld(data.getString(q+".world",""));if(w==null)return null;Block b=w.getBlockAt(data.getInt(q+".x"),data.getInt(q+".y"),data.getInt(q+".z"));return b.getState() instanceof org.bukkit.block.Barrel br?br.getInventory():null;}
+    private boolean ordinaryBurger(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(ordinaryChickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE);}
+    private void flushCafePending(){ConfigurationSection c=data.getConfigurationSection("cafes");if(c==null)return;for(String id:c.getKeys(false)){Inventory inv=cafeInventory(id,"income");if(inv==null)continue;List<ItemStack> remain=new ArrayList<>();for(Object o:data.getList("cafes."+id+".pending",List.of()))if(o instanceof ItemStack it){Map<Integer,ItemStack> over=inv.addItem(it.clone());remain.addAll(over.values());}data.set("cafes."+id+".pending",remain);}saveData();}
+    private void cafeSale(Player p,String id){Inventory stock=cafeInventory(id,"stock"),income=cafeInventory(id,"income");if(stock==null||income==null){msg(p,"Не установлены обе специальные бочки.");return;}int slot=-1;for(int n=0;n<stock.getSize();n++)if(ordinaryBurger(stock.getItem(n))){slot=n;break;}if(slot<0){msg(p,"Чикенбургеры закончились.");return;}int price=Math.max(1,data.getInt("cafes."+id+".price",5));if(diamonds(p)<price){msg(p,"Нужно "+price+" алм.");return;}if(!takeDiamonds(p,price))return;ItemStack b=stock.getItem(slot);if(b.getAmount()==1)stock.setItem(slot,null);else b.setAmount(b.getAmount()-1);giveCafeItem(p,createOrdinaryChickenBurger(1));int fee=price*Math.max(0,Math.min(100,data.getInt("cafes."+id+".commission",0)))/100;List<ItemStack> pend=new ArrayList<>();for(Object o:data.getList("cafes."+id+".pending",List.of()))if(o instanceof ItemStack it)pend.add(it.clone());int net=price-fee;while(net>0){int k=Math.min(64,net);pend.add(new ItemStack(Material.DIAMOND,k));net-=k;}data.set("cafes."+id+".pending",pend);saveData();if(fee>0)depositTreasuryDiamonds(fee);flushCafePending();msg(p,"Покупка совершена за "+price+" алм.");}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeSellerClick(PlayerInteractEntityEvent e){if(!(e.getRightClicked() instanceof org.bukkit.entity.Villager v))return;String id=v.getPersistentDataContainer().get(cafeSellerKey,org.bukkit.persistence.PersistentDataType.STRING);if(id==null)return;e.setCancelled(true);if(!id.equals(cafeAt(e.getPlayer().getLocation()))){msg(e.getPlayer(),"Продавец работает только в кафе.");return;}Inventory inv=Bukkit.createInventory(new CafeMenuHolder(id,"sell"),27,Component.text("Кафе — чикенбургер"));ItemStack b=createOrdinaryChickenBurger(1);var m=b.getItemMeta();m.lore(List.of(Component.text("Цена: "+data.getInt("cafes."+id+".price",5)+" алм.")));b.setItemMeta(m);inv.setItem(13,b);e.getPlayer().openInventory(inv);}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeMenuClick(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof CafeMenuHolder h))return;e.setCancelled(true);if(!(e.getWhoClicked() instanceof Player p))return;if(h.kind.equals("price")){int raw=e.getRawSlot();if(raw>=10&&raw<=16&&cafeOwner(h.id,p)){int[] v={1,2,4,8,16,32,64};data.set("cafes."+h.id+".price",v[raw-10]);saveData();msg(p,"Цена установлена: "+v[raw-10]+" алм.");p.closeInventory();}}else if(e.getRawSlot()==13)cafeSale(p,h.id);}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeMenuDrag(InventoryDragEvent e){if(e.getView().getTopInventory().getHolder() instanceof CafeMenuHolder)e.setCancelled(true);}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeBarrelPlace(org.bukkit.event.block.BlockPlaceEvent e){ItemStack it=e.getItemInHand();if(it==null||!it.hasItemMeta())return;var p=it.getItemMeta().getPersistentDataContainer();String id=p.get(cafeStockKey,org.bukkit.persistence.PersistentDataType.STRING);boolean income=false;if(id==null){id=p.get(cafeIncomeKey,org.bukkit.persistence.PersistentDataType.STRING);income=true;}if(id==null)return;if(!cafeOwner(id,e.getPlayer())||!id.equals(cafeAt(e.getBlockPlaced().getLocation()))){e.setCancelled(true);msg(e.getPlayer(),"Бочки ставятся только владельцем внутри кафе.");return;}String kind=income?"income":"stock";if(data.contains("cafes."+id+"."+kind+".world")){e.setCancelled(true);msg(e.getPlayer(),"Такая бочка уже установлена.");return;}Location l=e.getBlockPlaced().getLocation();String q="cafes."+id+"."+kind;data.set(q+".world",l.getWorld().getName());data.set(q+".x",l.getBlockX());data.set(q+".y",l.getBlockY());data.set(q+".z",l.getBlockZ());saveData();msg(e.getPlayer(),income?"Бочка заработка установлена.":"Склад еды установлен.");}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeBarrelClick(InventoryClickEvent e){Location l=e.getView().getTopInventory().getLocation();if(l==null)return;ConfigurationSection c=data.getConfigurationSection("cafes");if(c==null)return;for(String id:c.getKeys(false))for(String kind:List.of("stock","income")){String q="cafes."+id+"."+kind;if(!data.contains(q+".world")||!data.getString(q+".world").equals(l.getWorld().getName())||data.getInt(q+".x")!=l.getBlockX()||data.getInt(q+".y")!=l.getBlockY()||data.getInt(q+".z")!=l.getBlockZ())continue;Player p=(Player)e.getWhoClicked();if(!admin(p)&&!cafeOwner(id,p)){e.setCancelled(true);return;}ItemStack cand=e.isShiftClick()?e.getCurrentItem():(e.getRawSlot()>=0&&e.getRawSlot()<e.getView().getTopInventory().getSize()?e.getCursor():null);if(cand!=null&&cand.getType()!=Material.AIR&&((kind.equals("stock")&&!ordinaryBurger(cand))||(kind.equals("income")&&cand.getType()!=Material.DIAMOND))){e.setCancelled(true);msg(p,kind.equals("stock")?"Склад принимает только обычные чикенбургеры.":"Бочка заработка принимает только алмазы.");}return;}}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeKitchenPlace(org.bukkit.event.block.BlockPlaceEvent e){ItemStack it=e.getItemInHand();if(it==null||!it.hasItemMeta()||!it.getItemMeta().getPersistentDataContainer().has(cafeKitchenKey,org.bukkit.persistence.PersistentDataType.BYTE))return;String id=cafeAt(e.getBlockPlaced().getLocation());if(id==null){e.setCancelled(true);msg(e.getPlayer(),"Стол ставится только внутри кафе.");return;}Location l=e.getBlockPlaced().getLocation();String q="cafes."+id+".kitchen";data.set(q+".world",l.getWorld().getName());data.set(q+".x",l.getBlockX());data.set(q+".y",l.getBlockY());data.set(q+".z",l.getBlockZ());saveData();}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeKitchenUse(PlayerInteractEvent e){if(e.getAction()!=Action.LEFT_CLICK_BLOCK||e.getClickedBlock()==null)return;Location l=e.getClickedBlock().getLocation();ConfigurationSection c=data.getConfigurationSection("cafes");if(c==null)return;for(String id:c.getKeys(false)){String q="cafes."+id+".kitchen";if(!data.contains(q+".world")||!data.getString(q+".world").equals(l.getWorld().getName())||data.getInt(q+".x")!=l.getBlockX()||data.getInt(q+".y")!=l.getBlockY()||data.getInt(q+".z")!=l.getBlockZ())continue;e.setCancelled(true);Player p=e.getPlayer();if(!cafeOwner(id,p)){msg(p,"Кухней может пользоваться владелец кафе.");return;}Inventory inv=Bukkit.createInventory(new CafeMenuHolder(id,"kitchen"),27,Component.text("Кухня — чикенбургер"));inv.setItem(10,toastedBun(2));inv.setItem(11,lettuce(1));inv.setItem(12,new ItemStack(Material.COOKED_CHICKEN));inv.setItem(13,sauce(1));inv.setItem(16,createOrdinaryChickenBurger(1));p.openInventory(inv);return;}}
+    @EventHandler(priority=EventPriority.HIGHEST) public void cafeKitchenCraft(InventoryClickEvent e){if(!(e.getView().getTopInventory().getHolder() instanceof CafeMenuHolder h)||!h.kind.equals("kitchen"))return;e.setCancelled(true);if(e.getRawSlot()!=16||!(e.getWhoClicked() instanceof Player p))return;if(!cafeOwner(h.id,p)||!h.id.equals(cafeAt(p.getLocation())))return;ItemStack[] req={toastedBun(2),lettuce(1),new ItemStack(Material.COOKED_CHICKEN),sauce(1)};for(ItemStack r:req){int n=0;for(ItemStack it:p.getInventory().getStorageContents())if(it!=null&&it.isSimilar(r))n+=it.getAmount();if(n<r.getAmount()){msg(p,"Не хватает ингредиентов.");return;}}for(ItemStack r:req){int left=r.getAmount();for(int i=0;i<36&&left>0;i++){ItemStack it=p.getInventory().getItem(i);if(it==null||!it.isSimilar(r))continue;int n=Math.min(left,it.getAmount());it.setAmount(it.getAmount()-n);left-=n;if(it.getAmount()==0)p.getInventory().setItem(i,null);}}giveCafeItem(p,createOrdinaryChickenBurger(1));msg(p,"Чикенбургер приготовлен.");}
 
     private org.bukkit.block.Barrel findTreasuryBarrel() {
         if(!data.contains("treasury.location.world")) return null;
@@ -1746,13 +1797,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         Bukkit.addRecipe(buns);
 
         NamespacedKey burgerRecipe = new NamespacedKey(this, "ordinary_chicken_burger_recipe");
-        ShapedRecipe burger = new ShapedRecipe(burgerRecipe, createOrdinaryChickenBurger(1));
-        burger.shape(" B ", "LCS", " B ");
-        burger.setIngredient('B', new RecipeChoice.ExactChoice(toastedBun(1)));
-        burger.setIngredient('L', new RecipeChoice.ExactChoice(lettuce(1)));
-        burger.setIngredient('C', Material.COOKED_CHICKEN);
-        burger.setIngredient('S', new RecipeChoice.ExactChoice(sauce(1)));
-        Bukkit.addRecipe(burger);
+        Bukkit.removeRecipe(burgerRecipe);
 
         NamespacedKey cookKey = new NamespacedKey(this, "toast_bun");
         FurnaceRecipe cook = new FurnaceRecipe(cookKey, toastedBun(1),
@@ -1832,7 +1877,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         var meta=burger.getItemMeta();
         meta.displayName(Component.text("Обычный Чикенбургер", net.kyori.adventure.text.format.NamedTextColor.GOLD));
         meta.lore(List.of(
-            Component.text("Восстанавливает весь голод", net.kyori.adventure.text.format.NamedTextColor.GREEN),
+            Component.text("Восстанавливает половину голода и насыщения", net.kyori.adventure.text.format.NamedTextColor.GREEN),
             Component.text("Без эффектов", net.kyori.adventure.text.format.NamedTextColor.GRAY)
         ));
         meta.setItemModel(new NamespacedKey("prisoneconomy","chicken_burger"));
@@ -1855,10 +1900,10 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             return;
         }
         if(pdc.has(ordinaryChickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE)) {
-            player.setFoodLevel(20);
-            player.setSaturation(20.0f);
+            player.setFoodLevel(Math.min(20,player.getFoodLevel()+10));
+            player.setSaturation(Math.min(20.0f,player.getSaturation()+10.0f));
             player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
-            msg(player,"Обычный Чикенбургер съеден: голод полностью восстановлен.");
+            msg(player,"Обычный Чикенбургер съеден: восстановлена половина голода и насыщения.");
         }
     }
 
