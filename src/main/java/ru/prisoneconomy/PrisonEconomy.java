@@ -1310,7 +1310,6 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         }
         e.setCancelled(true);
     }
-    }
     // Paper 1.21.11 no longer exposes a mutable online-player count in ServerListPingEvent.
 
     private String findOwnedCity(Player player, Location at) {
