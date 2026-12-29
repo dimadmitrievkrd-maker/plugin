@@ -63,6 +63,10 @@ commands:
     description: Give the legendary chicken burger item (admin only)
     aliases: [чикенбургер]
     usage: "/чикенбургер [количество 1-64]"
+  обычныйчикенбургер:
+    description: Give the ordinary chicken burger that restores hunger (admin only)
+    aliases: [обычныйбургер, обычный]
+    usage: "/обычныйчикенбургер [количество 1-64]"
   shopadd:
     description: Rent an admin-created shop to a player for a duration and diamond fee
     usage: "/shopadd <магазин> <ник> <время: 1h|7d> [цена_в_алмазах]"
