@@ -1,4 +1,4 @@
-name: Build Diamond SMP
+name: Build Diamond SMP # current plugin and Paper config
 on:
   push:
     branches: [main, rewrite/prisoneconomy-clean, rewrite/registry-shops-clean]
