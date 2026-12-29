@@ -1697,7 +1697,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         item.setAmount(amount); return item;
     }
     private ItemStack sauce(int amount) {
-        ItemStack item = customFood(Material.HONEY_BOTTLE, "Соус",
+        ItemStack item = customFood(Material.COOKIE, "Соус",
             new NamespacedKey("prisoneconomy","burger_sauce"), sauceKey);
         item.setAmount(amount); return item;
     }
@@ -1757,7 +1757,10 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         if(soil.getType()!=Material.FARMLAND || soil.getRelative(0,1,0).getType()!=Material.AIR) return;
         event.setCancelled(true);
         Block crop=soil.getRelative(0,1,0);
-        crop.setType(Material.WHEAT);
+        crop.setType(Material.CARROTS);
+        org.bukkit.block.data.Ageable cropData=(org.bukkit.block.data.Ageable)crop.getBlockData();
+        cropData.setAge(0);
+        crop.setBlockData(cropData);
         lettuceCrops.add(cropId(crop.getLocation()));
         if(held.getAmount()==1) event.getPlayer().getInventory().setItem(event.getHand(), null);
         else held.setAmount(held.getAmount()-1);
@@ -1768,9 +1771,18 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     public void onHarvestLettuce(org.bukkit.event.block.BlockBreakEvent event) {
         Block block=event.getBlock();
         String id=cropId(block.getLocation());
-        if(!lettuceCrops.remove(id)) return;
+        if(!lettuceCrops.contains(id)) return;
+        org.bukkit.block.data.BlockData cropData=block.getBlockData();
+        if(!(cropData instanceof org.bukkit.block.data.Ageable ageable)
+            || ageable.getAge()<ageable.getMaximumAge()) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage(ChatColor.YELLOW+"Салат ещё не созрел.");
+            return;
+        }
+        lettuceCrops.remove(id);
         event.setDropItems(false);
-        block.getWorld().dropItemNaturally(block.getLocation(), lettuce(1));
+        block.getWorld().dropItemNaturally(block.getLocation(), lettuce(2));
+        block.getWorld().dropItemNaturally(block.getLocation(), lettuceSeeds(3));
         saveData();
     }
 
