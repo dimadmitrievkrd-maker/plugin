@@ -176,9 +176,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
             UUID id=p.getUniqueId();
             if(bhopEnabled.remove(id)) {
+                bhopWasGrounded.remove(id);
                 msg(p,"Банихоп выключен.");
             } else {
                 bhopEnabled.add(id);
+                bhopWasGrounded.put(id,p.isOnGround());
                 msg(p,"Банихоп включён. Разгоняйся и прыгай с разбега; удерживай пробел для серии прыжков.");
             }
             return true;
