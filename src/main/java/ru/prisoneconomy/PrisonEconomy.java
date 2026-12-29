@@ -45,6 +45,8 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private final Map<UUID, TradeSession> activeTrades = new HashMap<>();
     private NamespacedKey treasuryKey;
     private NamespacedKey applicationBoxKey;
+    private static final String KITSTART_TITLE = "KitStart — стартовый набор";
+    private static final int KITSTART_SAVE_SLOT = 49;
 
     @Override public void onEnable() {
         if (!getDataFolder().exists()) getDataFolder().mkdirs();
@@ -61,7 +63,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         for (String id : data.getStringList("creditors")) try { creditors.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (String id : data.getStringList("jailed")) try { jailed.add(UUID.fromString(id)); } catch (Exception ignored) {}
         for (Player p : Bukkit.getOnlinePlayers()) lastLocations.put(p.getUniqueId(), p.getLocation().clone());
-        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot","shopdel")) {
+        for (String cmd : List.of("приватдобавить","приватубрать","shopadd","житель","казна","ящикзаявлений","трейд","kreditor","credit","ipotec","принять","отклонить","погасить","гдедолжник","реестркнига","taxrate","tax","paytax","jail","unjail","палка","pos1","pos2","create","diamondlist","diamondtp","ipoooreg","pos","pvp","set","setspawnpoint","setspawn","spawn","setwarp","warp","delwarp","warps","post1","post2","deal","acceptdeal","declinedeal","tpa","tpaccept","tpdeny","sethome","home","plushome","plus","ип","ооо","принятьбизнес","отклонитьбизнес","забратьбизнес","франшиза","принятьфраншизу","отклонитьфраншизу","bot","shopdel","kitstart")) {
             PluginCommand c = getCommand(cmd);
             if (c != null) c.setExecutor(this);
         }
@@ -154,6 +156,13 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
     @Override public boolean onCommand(CommandSender s, Command c, String label, String[] a) {
         String cmd=c.getName().toLowerCase(Locale.ROOT);
+
+        if(cmd.equals("kitstart")) {
+            if(!admin(s)) return deny(s);
+            if(!(s instanceof Player p)) { msg(s,"Команду можно выполнить только в игре."); return true; }
+            openKitStartEditor(p);
+            return true;
+        }
 
         if(cmd.equals("житель")) {
  if(!admin(s))return deny(s);
@@ -1591,10 +1600,79 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         });
     }
 
+
+    private void openKitStartEditor(Player player) {
+        Inventory inv=Bukkit.createInventory(null,54,Component.text(KITSTART_TITLE));
+        List<?> saved=data.getList("kitstart.items",List.of());
+        for(int i=0;i<Math.min(45,saved.size());i++) {
+            Object value=saved.get(i);
+            if(value instanceof ItemStack item && item.getType()!=Material.AIR) inv.setItem(i,item.clone());
+        }
+        ItemStack save=new ItemStack(Material.LIME_DYE);
+        var meta=save.getItemMeta();
+        meta.displayName(Component.text("Сохранить стартовый набор"));
+        meta.lore(List.of(Component.text("Игроки, которые впервые зайдут после сохранения,"),
+            Component.text("получат предметы из верхних 45 ячеек.")));
+        save.setItemMeta(meta);
+        inv.setItem(KITSTART_SAVE_SLOT,save);
+        ItemStack info=new ItemStack(Material.BOOK);
+        var infoMeta=info.getItemMeta();
+        infoMeta.displayName(Component.text("Настройка KitStart"));
+        infoMeta.lore(List.of(Component.text("Положи нужные предметы в первые 45 ячеек."),
+            Component.text("Нажми зелёный краситель для сохранения."),
+            Component.text("Закрытие меню без сохранения отменяет изменения.")));
+        info.setItemMeta(infoMeta);
+        inv.setItem(45,info);
+        player.openInventory(inv);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onKitStartEditorClick(InventoryClickEvent e) {
+        if(!e.getView().title().equals(Component.text(KITSTART_TITLE))) return;
+        int raw=e.getRawSlot();
+        if(raw==KITSTART_SAVE_SLOT && e.getClickedInventory()==e.getView().getTopInventory()) {
+            e.setCancelled(true);
+            List<ItemStack> items=new ArrayList<>();
+            Inventory inv=e.getView().getTopInventory();
+            for(int i=0;i<45;i++) {
+                ItemStack item=inv.getItem(i);
+                items.add(item==null||item.getType()==Material.AIR?null:item.clone());
+            }
+            data.set("kitstart.items",items);
+            saveData();
+            msg(e.getWhoClicked(),"Стартовый набор сохранён. Новые игроки будут получать его один раз.");
+            e.getWhoClicked().closeInventory();
+            return;
+        }
+        if(raw>=45 && raw<54) e.setCancelled(true);
+    }
+
+    @EventHandler(priority=EventPriority.HIGHEST)
+    public void onKitStartEditorDrag(InventoryDragEvent e) {
+        if(!e.getView().title().equals(Component.text(KITSTART_TITLE))) return;
+        for(int raw:e.getRawSlots()) if(raw>=45) { e.setCancelled(true); return; }
+    }
+
+    private void giveKitStart(Player player) {
+        String receivedPath="kitstart.received."+player.getUniqueId();
+        if(data.getBoolean(receivedPath)) return;
+        List<?> saved=data.getList("kitstart.items",List.of());
+        List<ItemStack> kit=new ArrayList<>();
+        for(Object value:saved) if(value instanceof ItemStack item && item.getType()!=Material.AIR) kit.add(item.clone());
+        if(kit.isEmpty()) return;
+        for(ItemStack item:kit) {
+            Map<Integer,ItemStack> overflow=player.getInventory().addItem(item);
+            for(ItemStack extra:overflow.values()) player.getWorld().dropItemNaturally(player.getLocation(),extra);
+        }
+        data.set(receivedPath,true);
+        saveData();
+        msg(player,"Ты получил стартовый набор сервера!");
+    }
+
     @EventHandler public void onJoin(PlayerJoinEvent e){
         Player p=e.getPlayer();lastLocations.put(p.getUniqueId(),p.getLocation().clone());
         if(jailed.contains(p.getUniqueId()))p.setGameMode(GameMode.ADVENTURE);
-        if(!p.hasPlayedBefore()){Location spawn=readLocation("spawn");if(spawn!=null)Bukkit.getScheduler().runTask(this,()->p.teleport(spawn));}
+        if(!p.hasPlayedBefore()){Location spawn=readLocation("spawn");if(spawn!=null)Bukkit.getScheduler().runTask(this,()->p.teleport(spawn)); Bukkit.getScheduler().runTask(this,()->giveKitStart(p));}
     }
     @EventHandler public void onQuit(PlayerQuitEvent e){lastLocations.put(e.getPlayer().getUniqueId(),e.getPlayer().getLocation().clone());saveData();}
     @EventHandler public void onMove(PlayerMoveEvent e){if(e.getTo()!=null)lastLocations.put(e.getPlayer().getUniqueId(),e.getTo().clone());}
