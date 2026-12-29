@@ -1776,7 +1776,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
 
     @EventHandler
     public void hideBurgerRecipes(org.bukkit.event.player.PlayerRecipeDiscoverEvent event) {
-        String key=event.getRecipe();
+        String key=event.getRecipe().toString();
         if(key.endsWith(":lettuce_seed_recipe") || key.endsWith(":burger_sauce_recipe")
             || key.endsWith(":raw_bun_recipe") || key.endsWith(":ordinary_chicken_burger_recipe")
             || key.endsWith(":toast_bun")) event.setCancelled(true);
