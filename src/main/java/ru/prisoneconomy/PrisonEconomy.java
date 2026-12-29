@@ -1849,7 +1849,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     }
 
         private ItemStack customFood(Material mat,int n,String name,NamespacedKey key,String model){ItemStack i=new ItemStack(mat,n);var m=i.getItemMeta();m.displayName(Component.text(name));m.setItemModel(new NamespacedKey("prisoneconomy",model));m.getPersistentDataContainer().set(key,org.bukkit.persistence.PersistentDataType.BYTE,(byte)1);i.setItemMeta(m);return i;}
-    private ItemStack oil(int n){return customFood(Material.BLAZE_POWDER,n,"Подсолнечное масло",oilKey,"sunflower_oil");}
+    private ItemStack oil(int n){return customFood(Material.BLAZE_ROD,n,"Подсолнечное масло",oilKey,"sunflower_oil");}
     private ItemStack slices(int n){return customFood(Material.POTATO,n,"Картофельные дольки",slicesKey,"potato_slices");}
     private ItemStack fries(int n){return customFood(Material.BAKED_POTATO,n,"Картошка фри",friesKey,"fries");}
     private boolean isFries(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(friesKey,org.bukkit.persistence.PersistentDataType.BYTE);}
@@ -1883,8 +1883,11 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
     private boolean isOil(ItemStack i){return i!=null&&i.hasItemMeta()&&i.getItemMeta().getPersistentDataContainer().has(oilKey,org.bukkit.persistence.PersistentDataType.BYTE);}
     @EventHandler(priority=EventPriority.HIGHEST,ignoreCancelled=true)
     public void cafeFryerSmelt(org.bukkit.event.inventory.FurnaceSmeltEvent e){
-        if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile))return;
-        if(!tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING))return;
+        if(!(e.getBlock().getState() instanceof org.bukkit.block.TileState tile)
+            || !tile.getPersistentDataContainer().has(fryerKey,org.bukkit.persistence.PersistentDataType.STRING)) {
+            e.setCancelled(true);
+            return;
+        }
         ItemStack src=e.getSource();
         if(src==null||!src.hasItemMeta()||!src.getItemMeta().getPersistentDataContainer().has(slicesKey,org.bukkit.persistence.PersistentDataType.BYTE)){e.setResult(new ItemStack(Material.AIR));return;}
         e.setResult(fries(1));
@@ -1977,6 +1980,7 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
         var pdc=consumed.getItemMeta().getPersistentDataContainer();
         Player player=e.getPlayer();
         if(pdc.has(chickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE)) {
+            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.REGENERATION,140,0,false,true,true));
             player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.STRENGTH,3000,99,false,true,true));
             player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.SPEED,3000,4,false,true,true));
             player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
@@ -1984,10 +1988,23 @@ public final class PrisonEconomy extends JavaPlugin implements Listener, Command
             return;
         }
         if(pdc.has(ordinaryChickenBurgerKey,org.bukkit.persistence.PersistentDataType.BYTE)) {
+            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.REGENERATION,140,0,false,true,true));
             player.setFoodLevel(Math.min(20,player.getFoodLevel()+10));
             player.setSaturation(Math.min(20.0f,player.getSaturation()+10.0f));
             player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
             msg(player,"Обычный Чикенбургер съеден: восстановлена половина голода и насыщения.");
+            return;
+        }
+        if(isFries(consumed)) {
+            int foodBefore=player.getFoodLevel();
+            float saturationBefore=player.getSaturation();
+            player.addPotionEffect(new org.bukkit.potion.PotionEffect(org.bukkit.potion.PotionEffectType.REGENERATION,140,0,false,true,true));
+            Bukkit.getScheduler().runTask(this,()->{
+                player.setFoodLevel(Math.min(20,foodBefore+3));
+                player.setSaturation(Math.min(20.0f,saturationBefore+3.0f));
+            });
+            player.getWorld().playSound(player.getLocation(),Sound.ENTITY_PLAYER_BURP,1f,1f);
+            msg(player,"Картошка фри съедена: +3 голода, +3 насыщения и регенерация на 7 секунд.");
         }
     }
 
