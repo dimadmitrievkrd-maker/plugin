@@ -31,7 +31,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     private static final Map<String, Blueprint> PLANS = Map.of(
         "bank", new Blueprint("bank", "АЛМАЗНЫЙ БАНК", 25, 17, 12, Material.DIAMOND_BLOCK, Particle.HAPPY_VILLAGER),
         "pvp", new Blueprint("pvp", "PVP-АРЕНА", 33, 33, 12, Material.CYAN_CONCRETE, Particle.ELECTRIC_SPARK),
-        "food", new Blueprint("food", "ВКУСНО — И ТОЧКА", 21, 15, 9, Material.ORANGE_CONCRETE, Particle.FLAME),
+        "food", new Blueprint("food", "ВКУСНО — И ТОЧКА", 27, 21, 11, Material.ORANGE_CONCRETE, Particle.FLAME),
         "prison", new Blueprint("prison", "ТЮРЬМА", 27, 19, 13, Material.IRON_BARS, Particle.ASH),
         "court", new Blueprint("court", "СУД", 25, 17, 12, Material.GOLD_BLOCK, Particle.END_ROD)
     );
@@ -219,7 +219,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         }
         fill(w, cx - 2, y + p.height(), cz - 2, cx + 2, y + p.height(), cz + 2, dark);
         if (p.id().equals("bank")) buildBankSign(w, cx, y, z1);
-        if (p.id().equals("food")) buildFoodSign(w, cx, y, z1);
+        if (p.id().equals("food")) { buildFoodSign(w, cx, y, z1); buildFoodRestaurant(w, cx, cz, y, x1, x2, z1, z2); }
         if (p.id().equals("prison")) buildPrison(w, cx, cz, y, x1, x2, z1, z2);
         if (p.id().equals("court")) buildCourt(w, cx, cz, y, x1, x2, z1, z2);
         decorateLights(w, x1, x2, z1, z2, y + 4);
@@ -266,10 +266,94 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     }
 
     private void buildFoodSign(World w, int cx, int y, int z) {
-        fill(w,cx-7,y+5,z-1,cx+7,y+7,z-1,Material.BLACK_CONCRETE);
-        put(w,cx-5,y+6,z-2,Material.RED_CONCRETE);
-        put(w,cx-4,y+6,z-2,Material.ORANGE_CONCRETE);
-        put(w,cx-3,y+6,z-2,Material.ORANGE_CONCRETE);
+        // Широкая вывеска, фирменная красно-оранжевая эмблема и деревянная облицовка.
+        fill(w,cx-9,y+6,z-1,cx+9,y+8,z-1,Material.BLACK_CONCRETE);
+        fill(w,cx-8,y+5,z-2,cx+8,y+5,z-2,Material.DARK_OAK_PLANKS);
+        put(w,cx-7,y+7,z-2,Material.RED_CONCRETE);
+        put(w,cx-6,y+7,z-2,Material.ORANGE_CONCRETE);
+        put(w,cx-5,y+7,z-2,Material.ORANGE_CONCRETE);
+        put(w,cx-6,y+8,z-2,Material.ORANGE_CONCRETE);
+        put(w,cx-5,y+8,z-2,Material.ORANGE_CONCRETE);
+        for (int x=cx-3;x<=cx+7;x++) put(w,x,y+7,z-2,Material.WHITE_CONCRETE);
+        for (int x=cx-9;x<=cx+9;x++) {
+            put(w,x,y+5,z-1,Material.POLISHED_ANDESITE);
+            put(w,x,y+9,z-1,Material.POLISHED_ANDESITE);
+        }
+    }
+
+    private void buildFoodRestaurant(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
+        // Плиточный пол и свободная зона у входа.
+        for(int x=x1+1;x<x2;x++) for(int z=z1+1;z<z2;z++) {
+            if(((x+z)&1)==0) put(w,x,y,z,Material.SMOOTH_QUARTZ);
+            else put(w,x,y,z,Material.POLISHED_ANDESITE);
+        }
+        // Большие витринные окна по фасаду и бокам.
+        for(int x=x1+2;x<=x2-2;x++) {
+            for(int yy=y+3;yy<=y+5;yy++) {
+                put(w,x,yy,z1,Material.GLASS_PANE);
+                if(x%3==0) put(w,x,yy,z1,Material.DARK_OAK_LOG);
+            }
+        }
+        for(int z=z1+3;z<=z2-3;z++) for(int yy=y+3;yy<=y+5;yy++) {
+            put(w,x1,yy,z,Material.GLASS_PANE);
+            put(w,x2,yy,z,Material.GLASS_PANE);
+        }
+        // Двойные стеклянные входные двери.
+        for(int yy=y+1;yy<=y+2;yy++) {
+            put(w,cx-1,yy,z1,Material.AIR);
+            put(w,cx,yy,z1,Material.AIR);
+        }
+        // Касса и стойка выдачи ближе к входу.
+        fill(w,cx-5,y+1,z1+5,cx+5,y+2,z1+5,Material.SMOOTH_QUARTZ);
+        fill(w,cx-5,y+3,z1+5,cx+5,y+3,z1+5,Material.WHITE_CARPET);
+        put(w,cx-4,y+3,z1+5,Material.RED_CARPET);
+        put(w,cx-3,y+3,z1+5,Material.ORANGE_CARPET);
+        put(w,cx+4,y+3,z1+5,Material.ORANGE_CARPET);
+        put(w,cx+3,y+3,z1+5,Material.RED_CARPET);
+        put(w,cx,y+3,z1+5,Material.BELL);
+        // Кухня в задней части: рабочие поверхности, плиты, коптильни и мойка.
+        int kitchenZ=z2-5;
+        fill(w,cx-9,y+1,kitchenZ,cx+9,y+2,kitchenZ,Material.SMOOTH_QUARTZ);
+        fill(w,cx-9,y+3,kitchenZ,cx+9,y+3,kitchenZ,Material.WHITE_CARPET);
+        for(int x=cx-7;x<=cx+7;x+=3) {
+            put(w,x,y+1,kitchenZ-1,Material.BARREL);
+            put(w,x,y+2,kitchenZ-1,Material.IRON_TRAPDOOR);
+        }
+        put(w,cx-6,y+1,kitchenZ+1,Material.SMOKER);
+        put(w,cx-3,y+1,kitchenZ+1,Material.FURNACE);
+        put(w,cx,y+1,kitchenZ+1,Material.BLAST_FURNACE);
+        put(w,cx+3,y+1,kitchenZ+1,Material.SMOKER);
+        put(w,cx+6,y+1,kitchenZ+1,Material.CAULDRON);
+        // Вытяжка и полки над кухней.
+        fill(w,cx-8,y+5,kitchenZ-1,cx+8,y+5,kitchenZ-1,Material.IRON_BLOCK);
+        for(int x=cx-7;x<=cx+7;x+=2) put(w,x,y+4,kitchenZ-2,Material.LANTERN);
+        // Четыре обеденные зоны со столами и сиденьями.
+        int[][] tables={{cx-6,cz-1},{cx+6,cz-1},{cx-6,cz+5},{cx+6,cz+5}};
+        for(int[] t:tables) {
+            int tx=t[0],tz=t[1];
+            put(w,tx,y+1,tz,Material.DARK_OAK_FENCE);
+            put(w,tx,y+2,tz,Material.DARK_OAK_SLAB);
+            put(w,tx-1,y+1,tz,Material.DARK_OAK_STAIRS);
+            put(w,tx+1,y+1,tz,Material.DARK_OAK_STAIRS);
+            put(w,tx,y+1,tz-1,Material.DARK_OAK_STAIRS);
+            put(w,tx,y+1,tz+1,Material.DARK_OAK_STAIRS);
+            put(w,tx,y+3,tz,Material.FLOWER_POT);
+        }
+        // Декор, меню на стене и тёплое освещение.
+        fill(w,cx-4,y+4,z1+2,cx+4,y+5,z1+2,Material.BLACK_CONCRETE);
+        for(int x=cx-3;x<=cx+3;x+=2) put(w,x,y+4,z1+1,Material.WHITE_CONCRETE);
+        for(int x=cx-8;x<=cx+8;x+=4) {
+            put(w,x,y+7,cz,Material.LANTERN);
+            put(w,x,y+7,cz+4,Material.LANTERN);
+        }
+        for(int x=x1+1;x<=x2-1;x+=5) {
+            put(w,x,y+1,z1+1,Material.FLOWER_POT);
+            put(w,x,y+1,z2-1,Material.FLOWER_POT);
+        }
+        // Разделитель кухни и зала, чтобы интерьер читался как настоящий ресторан.
+        for(int x=cx-9;x<=cx+9;x++) {
+            if(Math.abs(x-cx)>2) put(w,x,y+3,kitchenZ+2,Material.GLASS_PANE);
+        }
     }
 
     private void buildPrison(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
