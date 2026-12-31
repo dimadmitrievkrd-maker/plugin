@@ -291,10 +291,10 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
 
     // Загружает исходный Litematica-файл и размещает все 192×32×192 блока партиями.
     private void buildLitematicCity(Player player, Location anchor) {
-        try (InputStream raw = plugin.getResource("city.litematic.b64")) {
-            if (raw == null) throw new IOException("Ресурс city.litematic.b64 отсутствует");
-            String encoded = new String(raw.readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII).replaceAll("\\s+", "");
-            byte[] compressed = Base64.getDecoder().decode(encoded);
+        try {
+            File schematic = new File(plugin.getDataFolder(), "city.litematic");
+            if (!schematic.isFile()) throw new IOException("Файл city.litematic не найден в папке plugins/DiamondSMP/");
+            byte[] compressed = java.nio.file.Files.readAllBytes(schematic);
             Map<String,Object> root;
             try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(compressed)))) {
                 int rootType = in.readUnsignedByte();
@@ -350,7 +350,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
                     task.cancel();
                     msg(player, "Город по Litematica построен. Размер 192×192, высота 32 блока.");
                 }
-            }, 1L, 1L);
+     1L, 1L);
         } catch (Exception ex) {
             plugin.getLogger().severe("Не удалось построить город из Litematica: "+ex.getMessage());
             msg(player, "Не удалось загрузить схему города: "+ex.getMessage());
