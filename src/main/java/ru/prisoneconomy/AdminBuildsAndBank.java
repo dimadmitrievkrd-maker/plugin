@@ -33,7 +33,8 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         "pvp", new Blueprint("pvp", "PVP-АРЕНА", 33, 33, 12, Material.CYAN_CONCRETE, Particle.ELECTRIC_SPARK),
         "food", new Blueprint("food", "ВКУСНО — И ТОЧКА", 27, 21, 11, Material.ORANGE_CONCRETE, Particle.FLAME),
         "prison", new Blueprint("prison", "ТЮРЬМА", 27, 19, 13, Material.IRON_BARS, Particle.ASH),
-        "court", new Blueprint("court", "СУД", 25, 17, 12, Material.GOLD_BLOCK, Particle.END_ROD)
+        "court", new Blueprint("court", "СУД", 25, 17, 12, Material.GOLD_BLOCK, Particle.END_ROD),
+        "prosecutor", new Blueprint("prosecutor", "ПРОКУРАТУРА", 31, 19, 12, Material.QUARTZ_BLOCK, Particle.HAPPY_VILLAGER)
     );
 
     public AdminBuildsAndBank(JavaPlugin plugin) {
@@ -42,7 +43,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         this.accountsFile = new File(plugin.getDataFolder(), "accounts.yml");
         this.accounts = YamlConfiguration.loadConfiguration(accountsFile);
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        for (String command : List.of("bank", "вкусный", "кусный", "prison", "court", "money", "pay")) {
+        for (String command : List.of("bank", "вкусный", "кусный", "prison", "court", "prokuratura", "прокуратура", "money", "pay")) {
             PluginCommand c = plugin.getCommand(command);
             if (c != null) c.setExecutor(this);
         }
@@ -185,10 +186,11 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         if (p.id().equals("pvp")) { buildArena(w, cx, cz, y, hx, hz); return; }
 
         boolean bank = p.id().equals("bank");
-        Material wall = bank ? Material.LIGHT_GRAY_CONCRETE : Material.DEEPSLATE_BRICKS;
-        Material trim = bank ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE;
-        Material floor = bank ? Material.POLISHED_ANDESITE : (p.id().equals("food") ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE);
-        Material roof = bank ? Material.SMOOTH_STONE : (p.id().equals("court") ? Material.POLISHED_ANDESITE : Material.DEEPSLATE_TILES);
+        boolean prosecutor = p.id().equals("prosecutor");
+        Material wall = bank ? Material.LIGHT_GRAY_CONCRETE : (prosecutor ? Material.CALCITE : Material.DEEPSLATE_BRICKS);
+        Material trim = bank ? Material.SMOOTH_QUARTZ : (prosecutor ? Material.QUARTZ_PILLAR : Material.POLISHED_DEEPSLATE);
+        Material floor = bank ? Material.POLISHED_ANDESITE : (prosecutor ? Material.POLISHED_ANDESITE : (p.id().equals("food") ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE));
+        Material roof = bank ? Material.SMOOTH_STONE : (prosecutor ? Material.SMOOTH_QUARTZ : (p.id().equals("court") ? Material.POLISHED_ANDESITE : Material.DEEPSLATE_TILES));
 
         // Полностью формируем объём здания: ровный пол, стены, угловые колонны и сплошную крышу.
         fill(w, x1, y, z1, x2, y, z2, floor);
@@ -253,6 +255,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
             case "food" -> { buildFoodSign(w, cx, y, z1); buildFoodRestaurant(w, cx, cz, y, x1, x2, z1, z2); }
             case "prison" -> buildPrison(w,cx,cz,y,x1,x2,z1,z2);
             case "court" -> buildCourt(w,cx,cz,y,x1,x2,z1,z2);
+            case "prosecutor" -> { buildProsecutorSign(w,cx,y,z1); buildProsecutorInterior(w,cx,cz,y,x1,x2,z1,z2); }
         }
         decorateLights(w, x1, x2, z1, z2, y + 6);
         buildWalkway(w, cx, cz, y, z1 - 5);
@@ -503,6 +506,64 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         for(int x=cx-8;x<=cx+8;x+=4) put(w,x,y+6,cz,Material.LANTERN);
     }
 
+
+    private void buildProsecutorSign(World w,int cx,int y,int z) {
+        // Светлая парадная эмблема прокуратуры: золотые весы на бело-зелёном фоне.
+        fill(w,cx-10,y+6,z-1,cx+10,y+9,z-1,Material.SMOOTH_QUARTZ);
+        fill(w,cx-8,y+7,z-2,cx+8,y+8,z-2,Material.GREEN_CONCRETE);
+        fill(w,cx-1,y+6,z-2,cx+1,y+9,z-2,Material.GOLD_BLOCK);
+        put(w,cx,y+10,z-1,Material.QUARTZ_BLOCK);
+        put(w,cx-4,y+7,z-2,Material.GOLD_BLOCK);
+        put(w,cx+4,y+7,z-2,Material.GOLD_BLOCK);
+        put(w,cx-5,y+6,z-2,Material.GOLD_BLOCK);
+        put(w,cx+5,y+6,z-2,Material.GOLD_BLOCK);
+        fill(w,cx-7,y+5,z-1,cx+7,y+5,z-1,Material.MOSS_BLOCK);
+        for(int x=cx-10;x<=cx+10;x+=5) put(w,x,y+10,z-1,Material.SEA_LANTERN);
+    }
+
+    private void buildProsecutorInterior(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
+        // Центральный широкий коридор, две отдельные комнаты по его сторонам.
+        fill(w,cx-2,y+1,z1+2,cx+2,y+1,z2-2,Material.LIGHT_GRAY_CONCRETE);
+        for(int z=z1+6;z<=z2-3;z++) {
+            put(w,cx-3,y+1,z,Material.QUARTZ_PILLAR);
+            put(w,cx+3,y+1,z,Material.QUARTZ_PILLAR);
+        }
+        // Перегородки отделяют приёмную заявлений слева и кабинет прокурора справа.
+        fill(w,x1+2,y+1,z1+7,cx-4,y+6,z2-3,Material.CALCITE);
+        fill(w,cx+4,y+1,z1+7,x2-2,y+6,z2-3,Material.CALCITE);
+        // Дверные проёмы из коридора в обе комнаты.
+        fill(w,cx-4,y+1,cz-1,cx-4,y+3,cz+1,Material.AIR);
+        fill(w,cx+4,y+1,cz-1,cx+4,y+3,cz+1,Material.AIR);
+        // Комната подачи заявления: стойка приёма, место для заполнения и ящик документов.
+        int left=x1+7;
+        fill(w,left-3,y+1,z1+10,left+3,y+2,z1+10,Material.SMOOTH_QUARTZ);
+        fill(w,left-3,y+3,z1+10,left+3,y+3,z1+10,Material.GREEN_CARPET);
+        put(w,left,y+1,z1+9,Material.LECTERN);
+        put(w,left+2,y+1,z1+9,Material.BARREL);
+        put(w,left-2,y+1,z1+9,Material.BOOKSHELF);
+        for(int z=z1+13;z<=z2-5;z+=3) {
+            put(w,left,y+1,z,Material.SPRUCE_STAIRS);
+            put(w,left+2,y+1,z,Material.SPRUCE_STAIRS);
+        }
+        // Кабинет прокурора: большой рабочий стол, кресло, книжные шкафы и зона беседы.
+        int right=x2-7;
+        fill(w,right-4,y+1,z1+10,right+4,y+2,z1+10,Material.DARK_OAK_PLANKS);
+        fill(w,right-4,y+3,z1+10,right+4,y+3,z1+10,Material.GREEN_CARPET);
+        put(w,right,y+3,z1+10,Material.LECTERN);
+        put(w,right,y+1,z1+9,Material.DARK_OAK_STAIRS);
+        fill(w,right-4,y+1,z2-5,right+4,y+4,z2-5,Material.BOOKSHELF);
+        for(int x=right-3;x<=right+3;x+=3) {
+            put(w,x,y+1,cz+2,Material.DARK_OAK_STAIRS);
+            put(w,x,y+1,cz+5,Material.DARK_OAK_STAIRS);
+        }
+        // Свет, растения и спокойные зелёно-золотые акценты.
+        for(int x=x1+4;x<=x2-4;x+=5) {
+            put(w,x,y+6,cz,Material.SEA_LANTERN);
+            put(w,x,y+1,z1+3,Material.FLOWER_POT);
+        }
+        fill(w,cx-2,y+1,z2-3,cx+2,y+1,z2-3,Material.GREEN_CONCRETE);
+    }
+
     private void buildCourt(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
         // Судебный зал: возвышение судьи, столы сторон и места для посетителей.
         fill(w,cx-7,y+1,z2-6,cx+7,y+2,z2-6,Material.DARK_OAK_PLANKS);
@@ -552,10 +613,10 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String cmd=command.getName().toLowerCase(Locale.ROOT);
-        if (cmd.equals("bank") || cmd.equals("вкусный") || cmd.equals("кусный") || cmd.equals("prison") || cmd.equals("court")) {
+        if (cmd.equals("bank") || cmd.equals("вкусный") || cmd.equals("кусный") || cmd.equals("prison") || cmd.equals("court") || cmd.equals("prokuratura") || cmd.equals("прокуратура")) {
             if (!admin(sender)) { msg(sender,"Эта команда доступна только администраторам."); return true; }
             if (!(sender instanceof Player player)) { msg(sender,"Команду нужно выполнить в игре."); return true; }
-            String id=switch(cmd) { case "bank" -> "bank"; case "вкусный","кусный" -> "food"; case "prison" -> "prison"; default -> "court"; };
+            String id=switch(cmd) { case "bank" -> "bank"; case "вкусный","кусный" -> "food"; case "prison" -> "prison"; case "prokuratura","прокуратура" -> "prosecutor"; default -> "court"; };
             giveBlueprint(player,id);
             return true;
         }
