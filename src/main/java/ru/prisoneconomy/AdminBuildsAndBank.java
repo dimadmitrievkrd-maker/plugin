@@ -295,7 +295,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         try {
             File schematic = new File(plugin.getDataFolder(), "city.litematic");
             if (!schematic.isFile()) throw new IOException("Файл city.litematic не найден в папке plugins/DiamondSMP/");
-            byte[] compressed = java.nio.file.Files.readAllBytes(schematic);
+            byte[] compressed = java.nio.file.Files.readAllBytes(schematic.toPath());
             Map<String,Object> root;
             try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(compressed)))) {
                 int rootType = in.readUnsignedByte();
