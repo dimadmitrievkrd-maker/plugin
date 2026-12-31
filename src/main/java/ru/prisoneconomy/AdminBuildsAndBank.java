@@ -203,10 +203,10 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
 
         boolean bank = p.id().equals("bank");
         boolean prosecutor = p.id().equals("prosecutor");
-        Material wall = bank ? Material.LIGHT_GRAY_CONCRETE : (prosecutor ? Material.CALCITE : Material.DEEPSLATE_BRICKS);
-        Material trim = bank ? Material.SMOOTH_QUARTZ : (prosecutor ? Material.QUARTZ_PILLAR : Material.POLISHED_DEEPSLATE);
+        Material wall = bank ? Material.LIGHT_GRAY_CONCRETE : (prosecutor ? Material.CALCITE : (p.id().equals("food") ? Material.WHITE_CONCRETE : Material.DEEPSLATE_BRICKS));
+        Material trim = bank ? Material.SMOOTH_QUARTZ : (prosecutor ? Material.QUARTZ_PILLAR : (p.id().equals("food") ? Material.ORANGE_TERRACOTTA : Material.POLISHED_DEEPSLATE));
         Material floor = bank ? Material.POLISHED_ANDESITE : (prosecutor ? Material.POLISHED_ANDESITE : (p.id().equals("food") ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE));
-        Material roof = bank ? Material.SMOOTH_STONE : (prosecutor ? Material.SMOOTH_QUARTZ : (p.id().equals("court") ? Material.POLISHED_ANDESITE : Material.DEEPSLATE_TILES));
+        Material roof = bank ? Material.SMOOTH_STONE : (prosecutor ? Material.SMOOTH_QUARTZ : (p.id().equals("food") ? Material.ORANGE_CONCRETE : (p.id().equals("court") ? Material.POLISHED_ANDESITE : Material.DEEPSLATE_TILES)));
 
         // Полностью формируем объём здания: ровный пол, стены, угловые колонны и сплошную крышу.
         fill(w, x1, y, z1, x2, y, z2, floor);
@@ -393,52 +393,92 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     }
 
     private void buildFoodSign(World w, int cx, int y, int z) {
-        // Широкая вывеска, фирменная красно-оранжевая эмблема и деревянная облицовка.
-        fill(w,cx-9,y+6,z-1,cx+9,y+8,z-1,Material.BLACK_CONCRETE);
-        fill(w,cx-8,y+5,z-2,cx+8,y+5,z-2,Material.DARK_OAK_PLANKS);
-        put(w,cx-7,y+7,z-2,Material.RED_CONCRETE);
-        put(w,cx-6,y+7,z-2,Material.ORANGE_CONCRETE);
-        put(w,cx-5,y+7,z-2,Material.ORANGE_CONCRETE);
-        put(w,cx-6,y+8,z-2,Material.ORANGE_CONCRETE);
-        put(w,cx-5,y+8,z-2,Material.ORANGE_CONCRETE);
-        for (int x=cx-3;x<=cx+7;x++) put(w,x,y+7,z-2,Material.WHITE_CONCRETE);
-        for (int x=cx-9;x<=cx+9;x++) {
-            put(w,x,y+5,z-1,Material.POLISHED_ANDESITE);
-            put(w,x,y+9,z-1,Material.POLISHED_ANDESITE);
+        // Большая фирменная вывеска: красно-оранжевая эмблема на светлом фасаде.
+        fill(w,cx-10,y+6,z-2,cx+10,y+9,z-2,Material.WHITE_CONCRETE);
+        fill(w,cx-9,y+5,z-2,cx+9,y+5,z-2,Material.ORANGE_CONCRETE);
+        fill(w,cx-9,y+10,z-2,cx+9,y+10,z-2,Material.RED_CONCRETE);
+        // Крупная стилизованная буква «В» / фирменный знак.
+        fill(w,cx-7,y+7,z-3,cx-5,y+9,z-3,Material.RED_CONCRETE);
+        fill(w,cx-4,y+7,z-3,cx-2,y+9,z-3,Material.ORANGE_CONCRETE);
+        fill(w,cx-7,y+8,z-4,cx-2,y+8,z-4,Material.ORANGE_CONCRETE);
+        // Световая рамка и декоративные торцевые панели.
+        for(int x=cx-10;x<=cx+10;x++) {
+            put(w,x,y+6,z-3,Material.SEA_LANTERN);
+            put(w,x,y+9,z-3,Material.SEA_LANTERN);
         }
+        fill(w,cx-11,y+6,z-2,cx-11,y+9,z-2,Material.RED_CONCRETE);
+        fill(w,cx+11,y+6,z-2,cx+11,y+9,z-2,Material.RED_CONCRETE);
+        // Козырёк над входом с глубиной и контрастной кромкой.
+        fill(w,cx-7,y+5,z-4,cx+7,y+5,z+1,Material.ORANGE_CONCRETE);
+        fill(w,cx-7,y+4,z-4,cx+7,y+4,z+1,Material.RED_CONCRETE);
+        for(int x=cx-6;x<=cx+6;x+=3) put(w,x,y+4,z,Material.SEA_LANTERN);
     }
 
     private void buildFoodRestaurant(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
-        // Плиточный пол и свободная зона у входа.
-        for(int x=x1+1;x<x2;x++) for(int z=z1+1;z<z2;z++) {
-            if(((x+z)&1)==0) put(w,x,y,z,Material.SMOOTH_QUARTZ);
-            else put(w,x,y,z,Material.POLISHED_ANDESITE);
-        }
-        // Большие витринные окна по фасаду и бокам.
+        // Светлый современный ресторан с тёплой оранжево-красной отделкой.
+        // Витражный фасад: широкие окна разбиты аккуратными вертикальными стойками.
+        fill(w,x1+1,y+1,z1+1,x2-1,y+1,z2-1,Material.SMOOTH_QUARTZ);
         for(int x=x1+2;x<=x2-2;x++) {
-            for(int yy=y+3;yy<=y+5;yy++) {
-                put(w,x,yy,z1,Material.GLASS_PANE);
-                if(x%3==0) put(w,x,yy,z1,Material.DARK_OAK_LOG);
+            for(int yy=y+2;yy<=y+6;yy++) {
+                put(w,x,yy,z1,Material.GLASS);
             }
         }
-        for(int z=z1+3;z<=z2-3;z++) for(int yy=y+3;yy<=y+5;yy++) {
-            put(w,x1,yy,z,Material.GLASS_PANE);
-            put(w,x2,yy,z,Material.GLASS_PANE);
+        for(int x=x1+2;x<=x2-2;x+=6) {
+            fill(w,x,y+2,z1,x,y+6,z1,Material.ORANGE_TERRACOTTA);
+            fill(w,x,y+2,z1-1,x,y+6,z1-1,Material.WHITE_CONCRETE);
         }
-        // Двойные стеклянные входные двери.
-        for(int yy=y+1;yy<=y+2;yy++) {
-            put(w,cx-1,yy,z1,Material.AIR);
-            put(w,cx,yy,z1,Material.AIR);
+        // Низ витрин и верхняя красно-оранжевая лента.
+        fill(w,x1+1,y+1,z1,x2-1,y+1,z1,Material.SMOOTH_QUARTZ);
+        fill(w,x1+1,y+7,z1-1,x2-1,y+7,z1-1,Material.RED_CONCRETE);
+        fill(w,x1+1,y+8,z1-1,x2-1,y+8,z1-1,Material.ORANGE_CONCRETE);
+        // Боковые панорамные окна с белыми рамами.
+        for(int z=z1+2;z<=z2-2;z++) for(int yy=y+2;yy<=y+6;yy++) {
+            put(w,x1,yy,z,Material.GLASS);
+            put(w,x2,yy,z,Material.GLASS);
         }
-        // Касса и стойка выдачи ближе к входу.
-        fill(w,cx-5,y+1,z1+5,cx+5,y+2,z1+5,Material.SMOOTH_QUARTZ);
-        fill(w,cx-5,y+3,z1+5,cx+5,y+3,z1+5,Material.WHITE_CARPET);
-        put(w,cx-4,y+3,z1+5,Material.RED_CARPET);
-        put(w,cx-3,y+3,z1+5,Material.ORANGE_CARPET);
-        put(w,cx+4,y+3,z1+5,Material.ORANGE_CARPET);
-        put(w,cx+3,y+3,z1+5,Material.RED_CARPET);
-        put(w,cx,y+3,z1+5,Material.BELL);
-        // Кухня в задней части: рабочие поверхности, плиты, коптильни и мойка.
+        for(int z=z1+3;z<=z2-3;z+=5) {
+            fill(w,x1, y+2,z,x1,y+6,z,Material.WHITE_CONCRETE);
+            fill(w,x2, y+2,z,x2,y+6,z,Material.WHITE_CONCRETE);
+        }
+        // Центральный вход: двойные стеклянные двери и широкая площадка.
+        fill(w,cx-2,y+1,z1,cx+2,y+3,z1,Material.AIR);
+        put(w,cx-1,y+1,z1,Material.LIGHT_BLUE_STAINED_GLASS);
+        put(w,cx,y+1,z1,Material.LIGHT_BLUE_STAINED_GLASS);
+        put(w,cx-1,y+2,z1,Material.LIGHT_BLUE_STAINED_GLASS);
+        put(w,cx,y+2,z1,Material.LIGHT_BLUE_STAINED_GLASS);
+        fill(w,cx-5,y,z1-4,cx+5,y,z1,Material.SMOOTH_STONE);
+        for(int x=cx-5;x<=cx+5;x+=2) put(w,x,y+1,z1-2,Material.SEA_LANTERN);
+        // Декоративные угловые пилоны, цветочные ящики и мягкое освещение.
+        for(int x:new int[]{x1+1,x2-1}) {
+            fill(w,x,y+1,z1+1,x,y+7,z1+1,Material.ORANGE_TERRACOTTA);
+            put(w,x,y+8,z1+1,Material.SEA_LANTERN);
+        }
+        for(int x=cx-8;x<=cx+8;x+=4) {
+            put(w,x,y+1,z1+2,Material.FLOWER_POT);
+            put(w,x,y+1,z2-2,Material.FLOWER_POT);
+        }
+        // Пол с шахматным рисунком и проходом от входа к стойке.
+        for(int x=x1+2;x<=x2-2;x++) for(int z=z1+2;z<=z2-2;z++) {
+            Material tile=((x+z)&1)==0?Material.SMOOTH_QUARTZ:Material.POLISHED_ANDESITE;
+            put(w,x,y,z,tile);
+        }
+        fill(w,cx-1,y,z1+2,cx+1,y,z2-3,Material.WHITE_CONCRETE);
+        // Стойка заказа и выдачи с красно-оранжевыми вставками.
+        fill(w,cx-8,y+1,z1+7,cx+8,y+2,z1+7,Material.SMOOTH_QUARTZ);
+        fill(w,cx-8,y+3,z1+7,cx+8,y+3,z1+7,Material.WHITE_CARPET);
+        for(int x=cx-7;x<=cx+7;x+=2) put(w,x,y+3,z1+7,(x%4==0)?Material.RED_CARPET:Material.ORANGE_CARPET);
+        for(int x=cx-6;x<=cx+6;x+=6) {
+            put(w,x,y+1,z1+6,Material.BARREL);
+            put(w,x,y+2,z1+6,Material.IRON_TRAPDOOR);
+            put(w,x,y+3,z1+6,Material.LANTERN);
+        }
+        // Меню над кассой: крупная тёмная панель с контрастными световыми секциями.
+        fill(w,cx-7,y+5,z1+3,cx+7,y+6,z1+3,Material.BLACK_CONCRETE);
+        for(int x=cx-6;x<=cx+6;x+=3) {
+            fill(w,x,y+5,z1+2,x+1,y+5,z1+2,Material.ORANGE_CONCRETE);
+            put(w,x,y+6,z1+2,Material.SEA_LANTERN);
+        }
+        // Кухня за перегородкой: рабочие поверхности, оборудование и вытяжка.
         int kitchenZ=z2-5;
         fill(w,cx-9,y+1,kitchenZ,cx+9,y+2,kitchenZ,Material.SMOOTH_QUARTZ);
         fill(w,cx-9,y+3,kitchenZ,cx+9,y+3,kitchenZ,Material.WHITE_CARPET);
@@ -451,35 +491,40 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         put(w,cx,y+1,kitchenZ+1,Material.BLAST_FURNACE);
         put(w,cx+3,y+1,kitchenZ+1,Material.SMOKER);
         put(w,cx+6,y+1,kitchenZ+1,Material.CAULDRON);
-        // Вытяжка и полки над кухней.
         fill(w,cx-8,y+5,kitchenZ-1,cx+8,y+5,kitchenZ-1,Material.IRON_BLOCK);
         for(int x=cx-7;x<=cx+7;x+=2) put(w,x,y+4,kitchenZ-2,Material.LANTERN);
-        // Четыре обеденные зоны со столами и сиденьями.
-        int[][] tables={{cx-6,cz-1},{cx+6,cz-1},{cx-6,cz+5},{cx+6,cz+5}};
-        for(int[] t:tables) {
-            int tx=t[0],tz=t[1];
-            put(w,tx,y+1,tz,Material.DARK_OAK_FENCE);
-            put(w,tx,y+2,tz,Material.DARK_OAK_SLAB);
+        // Стеклянная перегородка кухни — видно оборудование, но зал отделён.
+        for(int x=cx-9;x<=cx+9;x++) {
+            if(Math.abs(x-cx)>2) {
+                put(w,x,y+3,kitchenZ+2,Material.GLASS_PANE);
+                put(w,x,y+4,kitchenZ+2,Material.GLASS_PANE);
+            }
+        }
+        // Уютные кабинки: диваны, столики, фонари и растения.
+        int[][] booths={{cx-6,cz-1},{cx+6,cz-1},{cx-6,cz+5},{cx+6,cz+5}};
+        for(int[] b:booths) {
+            int tx=b[0],tz=b[1];
+            fill(w,tx-2,y+1,tz-1,tx+2,y+1,tz-1,Material.RED_CONCRETE);
+            fill(w,tx-2,y+2,tz-1,tx+2,y+2,tz-1,Material.RED_CARPET);
+            fill(w,tx-1,y+1,tz+1,tx+1,y+1,tz+1,Material.DARK_OAK_SLAB);
             put(w,tx-1,y+1,tz,Material.DARK_OAK_STAIRS);
             put(w,tx+1,y+1,tz,Material.DARK_OAK_STAIRS);
-            put(w,tx,y+1,tz-1,Material.DARK_OAK_STAIRS);
-            put(w,tx,y+1,tz+1,Material.DARK_OAK_STAIRS);
-            put(w,tx,y+3,tz,Material.FLOWER_POT);
+            put(w,tx,y+2,tz+1,Material.FLOWER_POT);
+            put(w,tx,y+3,tz,Material.LANTERN);
         }
-        // Декор, меню на стене и тёплое освещение.
-        fill(w,cx-4,y+4,z1+2,cx+4,y+5,z1+2,Material.BLACK_CONCRETE);
-        for(int x=cx-3;x<=cx+3;x+=2) put(w,x,y+4,z1+1,Material.WHITE_CONCRETE);
-        for(int x=cx-8;x<=cx+8;x+=4) {
-            put(w,x,y+7,cz,Material.LANTERN);
-            put(w,x,y+7,cz+4,Material.LANTERN);
+        // Подвесные световые линии и декоративные потолочные балки.
+        for(int x=x1+3;x<=x2-3;x+=4) {
+            fill(w,x,y+6,cz-2,x,y+6,cz+2,Material.ORANGE_CONCRETE);
+            put(w,x,y+5,cz,Material.SEA_LANTERN);
         }
-        for(int x=x1+1;x<=x2-1;x+=5) {
-            put(w,x,y+1,z1+1,Material.FLOWER_POT);
-            put(w,x,y+1,z2-1,Material.FLOWER_POT);
+        for(int z=z1+3;z<=z2-3;z+=5) {
+            put(w,x1+2,y+5,z,Material.LANTERN);
+            put(w,x2-2,y+5,z,Material.LANTERN);
         }
-        // Разделитель кухни и зала, чтобы интерьер читался как настоящий ресторан.
-        for(int x=cx-9;x<=cx+9;x++) {
-            if(Math.abs(x-cx)>2) put(w,x,y+3,kitchenZ+2,Material.GLASS_PANE);
+        // Вертикальные стойки окон и наружные декоративные светильники.
+        for(int x=x1+2;x<=x2-2;x+=6) {
+            put(w,x,y+2,z1-1,Material.SEA_LANTERN);
+            put(w,x,y+6,z1-1,Material.SEA_LANTERN);
         }
     }
 
