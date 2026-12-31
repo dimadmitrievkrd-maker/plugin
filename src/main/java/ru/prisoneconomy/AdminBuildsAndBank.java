@@ -321,7 +321,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
             org.bukkit.block.data.BlockData[] states = new org.bukkit.block.data.BlockData[palette.size()];
             for (int i=0;i<palette.size();i++) states[i] = Bukkit.createBlockData((String)palette.get(i).get("Name"));
             int total = sx*sy*sz;
-            int available = (int)Math.min((long)total, ((long)words.length*64)/bits);
+            if ((long)words.length*64 < (long)total*bits) throw new IOException("Массив BlockStates короче заявленного размера");
             int minX = anchor.getBlockX() - sx/2, minZ = anchor.getBlockZ() - sz/2, baseY = anchor.getBlockY();
             World world = anchor.getWorld();
             msg(player, "Схема загружена. Начинаю размещение 192×192×32 ("+total+" блоков)...");
@@ -329,14 +329,11 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
             Bukkit.getScheduler().runTaskTimer(plugin, task -> {
                 int end = Math.min(total, cursor[0] + 12000);
                 for (int index=cursor[0]; index<end; index++) {
-                    int paletteIndex = 0;
-                    if (index < available) {
-                        long bitIndex = (long)index * bits;
-                        int wordIndex = (int)(bitIndex >>> 6), offset = (int)(bitIndex & 63);
-                        long value = words[wordIndex] >>> offset;
-                        if (offset + bits > 64) value |= words[wordIndex+1] << (64-offset);
-                        paletteIndex = (int)(value & mask);
-                    }
+                    long bitIndex = (long)index * bits;
+                    int wordIndex = (int)(bitIndex >>> 6), offset = (int)(bitIndex & 63);
+                    long value = words[wordIndex] >>> offset;
+                    if (offset + bits > 64) value |= words[wordIndex+1] << (64-offset);
+                    int paletteIndex = (int)(value & mask);
                     if (paletteIndex >= states.length) paletteIndex = 0;
                     int x = index % sx, z = (index / sx) % sz, y = index / (sx*sz);
                     world.getBlockAt(minX+x, baseY+y, minZ+z).setBlockData(states[paletteIndex], false);
@@ -375,7 +372,14 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
                     int childType=in.readUnsignedByte();
                     if(childType==0) break;
                     String name=in.readUTF();
-                    map.put(name,readNbtPayload(in,childType));
+                    if (name.equals("BlockStates") && childType == 7) {
+                        int longCount=in.readInt();
+                        byte[] packed=new byte[Math.multiplyExact(longCount,8)];
+                        in.readFully(packed);
+                        map.put(name,packed);
+                    } else {
+                        map.put(name,readNbtPayload(in,childType));
+                    }
                 }
                 yield map;
             }
