@@ -203,6 +203,8 @@ commands:
   prokuratura:
     description: Give an admin prosecutor office building blueprint
     aliases: [прокуратура]
+  city:
+    description: Give an admin Diamond SMP city-hub blueprint
   money:
     description: Deposit, withdraw or view diamond bank balance
   pay:
