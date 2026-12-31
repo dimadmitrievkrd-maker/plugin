@@ -200,6 +200,9 @@ commands:
     description: Give an admin prison-building blueprint
   court:
     description: Give an admin courthouse-building blueprint
+  prokuratura:
+    description: Give an admin prosecutor office building blueprint
+    aliases: [прокуратура]
   money:
     description: Deposit, withdraw or view diamond bank balance
   pay:
