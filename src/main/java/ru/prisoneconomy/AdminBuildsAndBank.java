@@ -281,69 +281,93 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
 
 
     private void buildCityHub(World w,int cx,int cz,int y) {
-        // Компактный городской квартал: четыре самостоятельных здания, площадь и озеленённые улицы.
-        // Сначала основание и улицы, затем здания, чтобы площадка не перекрывала фасады.
-        fill(w,cx-47,y-1,cz-47,cx+47,y-1,cz+47,Material.STONE);
+        // Представительный административный квартал: прокуратура, суд, тюрьма и центральный парк.
+        fill(w,cx-47,y-1,cz-47,cx+47,y-1,cz+47,Material.STONE_BRICKS);
         fill(w,cx-47,y,cz-47,cx+47,y,cz+47,Material.GRASS_BLOCK);
-        fill(w,cx-5,y,cz-47,cx+5,y,cz+47,Material.BLACKSTONE);
-        fill(w,cx-47,y,cz-5,cx+47,y,cz+5,Material.BLACKSTONE);
-        fill(w,cx-4,y,cz-47,cx+4,y,cz+47,Material.SMOOTH_STONE);
-        fill(w,cx-47,y,cz-4,cx+47,y,cz+4,Material.SMOOTH_STONE);
-        for(int i=-42;i<=42;i+=4) {
-            fill(w,cx-1,y,cz+i,cx+1,y,cz+i,Material.WHITE_CONCRETE);
-            fill(w,cx+i,y,cz-1,cx+i,y,cz+1,Material.WHITE_CONCRETE);
+
+        // Две главные улицы с тротуарами, бордюрами и разметкой.
+        fill(w,cx-6,y,cz-47,cx+6,y,cz+47,Material.GRAY_CONCRETE);
+        fill(w,cx-4,y,cz-47,cx+4,y,cz+47,Material.BLACKSTONE);
+        fill(w,cx-47,y,cz-6,cx+47,y,cz+6,Material.GRAY_CONCRETE);
+        fill(w,cx-47,y,cz-4,cx+47,y,cz+4,Material.BLACKSTONE);
+        fill(w,cx-8,y,cz-47,cx-7,y,cz+47,Material.SMOOTH_STONE);
+        fill(w,cx+7,y,cz-47,cx+8,y,cz+47,Material.SMOOTH_STONE);
+        fill(w,cx-47,y,cz-8,cx+47,y,cz-7,Material.SMOOTH_STONE);
+        fill(w,cx-47,y,cz+7,cx+47,y,cz+8,Material.SMOOTH_STONE);
+        for(int i=-43;i<=43;i+=6) {
+            fill(w,cx-1,y,cz+i,cx+1,y,cz+i+2,Material.WHITE_CONCRETE);
+            fill(w,cx+i,y,cz-1,cx+i+2,y,cz+1,Material.WHITE_CONCRETE);
         }
 
-        // Здания поставлены по сторонам света, оставляя просторную центральную площадь.
-        buildCityBuilding(w,cx-29,cz-29,y,25,21,17,Material.WHITE_CONCRETE,Material.CYAN_TERRACOTTA,Material.LIGHT_BLUE_STAINED_GLASS,"food");
-        buildCityBuilding(w,cx+29,cz-29,y,25,21,20,Material.SMOOTH_QUARTZ,Material.LIGHT_BLUE_CONCRETE,Material.BLUE_STAINED_GLASS,"bank");
-        buildCityBuilding(w,cx-29,cz+29,y,25,21,18,Material.CALCITE,Material.GREEN_CONCRETE,Material.LIGHT_BLUE_STAINED_GLASS,"prosecutor");
-        buildCityBuilding(w,cx+29,cz+29,y,25,21,19,Material.SMOOTH_SANDSTONE,Material.GOLD_BLOCK,Material.LIGHT_BLUE_STAINED_GLASS,"court");
+        // Три самостоятельных учреждения с разной архитектурой и просторными интерьерами.
+        buildCityBuilding(w,cx-29,cz-29,y,27,23,19,Material.CALCITE,Material.GREEN_CONCRETE,Material.LIGHT_BLUE_STAINED_GLASS,"prosecutor");
+        buildCityBuilding(w,cx+29,cz-29,y,27,23,20,Material.SMOOTH_QUARTZ,Material.GOLD_BLOCK,Material.LIGHT_BLUE_STAINED_GLASS,"court");
+        buildCityBuilding(w,cx,cz+32,y,31,25,18,Material.LIGHT_GRAY_CONCRETE,Material.POLISHED_DEEPSLATE,Material.LIGHT_BLUE_STAINED_GLASS,"prison");
 
-        // Центральная площадь с геометрическим мощением и многоярусным фонтаном.
-        fill(w,cx-17,y,cz-17,cx+17,y,cz+17,Material.POLISHED_ANDESITE);
-        fill(w,cx-15,y,cz-15,cx+15,y,cz+15,Material.SMOOTH_STONE);
-        for(int r=0;r<4;r++) {
-            int d=14-r*3;
-            for(int x=-d;x<=d;x++) for(int z=-d;z<=d;z++)
-                if(Math.abs(x)==d || Math.abs(z)==d)
-                    put(w,cx+x,y,cz+z,r%2==0?Material.QUARTZ_BLOCK:Material.LIGHT_GRAY_CONCRETE);
+        // Центральный парк: кольцевая прогулочная дорожка, газоны и цветочные клумбы.
+        for(int x=-22;x<=22;x++) for(int z=-22;z<=22;z++) {
+            double d=Math.sqrt(x*x+z*z);
+            if(d<=22 && d>=18) put(w,cx+x,y,cz+z,Material.SMOOTH_STONE);
+            if(d<18) put(w,cx+x,y,cz+z,Material.GRASS_BLOCK);
         }
-        fill(w,cx-6,y+1,cz-6,cx+6,y+1,cz+6,Material.QUARTZ_BLOCK);
-        fill(w,cx-5,y+2,cz-5,cx+5,y+2,cz+5,Material.POLISHED_DIORITE);
-        fill(w,cx-4,y+2,cz-4,cx+4,y+2,cz+4,Material.WATER);
-        fill(w,cx-2,y+3,cz-2,cx+2,y+3,cz+2,Material.SEA_LANTERN);
-        fill(w,cx-1,y+4,cz-1,cx+1,y+6,cz+1,Material.WATER);
-        put(w,cx,y+7,cz,Material.SEA_LANTERN);
+        // Лучевые дорожки к фонтану.
+        fill(w,cx-2,y,cz-18,cx+2,y,cz+18,Material.POLISHED_ANDESITE);
+        fill(w,cx-18,y,cz-2,cx+18,y,cz+2,Material.POLISHED_ANDESITE);
         for(int a=0;a<360;a+=45) {
             double q=Math.toRadians(a);
-            int x=cx+(int)Math.round(Math.cos(q)*7), z=cz+(int)Math.round(Math.sin(q)*7);
-            put(w,x,y+2,z,Material.QUARTZ_STAIRS);
-            put(w,x,y+3,z,Material.LANTERN);
+            for(int r=5;r<=18;r++) {
+                int px=cx+(int)Math.round(Math.cos(q)*r);
+                int pz=cz+(int)Math.round(Math.sin(q)*r);
+                put(w,px,y,pz,Material.MOSS_BLOCK);
+            }
         }
 
-        // Скверы, симметричные деревья, лавочки и уличное освещение.
-        for(int[] d:new int[][]{{-17,-17},{17,-17},{-17,17},{17,17},{-20,0},{20,0},{0,-20},{0,20}}) {
-            int x=cx+d[0],z=cz+d[1];
-            fill(w,x-2,y,z-2,x+2,y,z+2,Material.MOSS_BLOCK);
-            fill(w,x,y+1,z,x,y+5,z,Material.OAK_LOG);
-            fill(w,x-2,y+4,z-2,x+2,y+6,z+2,Material.OAK_LEAVES);
-            put(w,x-3,y+1,z,Material.LANTERN);
-            put(w,x+3,y+1,z,Material.LANTERN);
-            put(w,x-2,y+1,z+4,Material.DARK_OAK_STAIRS);
-            put(w,x-1,y+1,z+4,Material.DARK_OAK_STAIRS);
-            put(w,x+1,y+1,z+4,Material.DARK_OAK_STAIRS);
-            put(w,x+2,y+1,z+4,Material.DARK_OAK_STAIRS);
-        }
-        // Въездные порталы-рамы на четырёх подходах к центру.
-        for(int[] d:new int[][]{{0,-43},{0,43},{-43,0},{43,0}}) {
-            int x=cx+d[0],z=cz+d[1];
-            for(int h=1;h<=7;h++) {
-                put(w,x-4,y+h,z,Material.QUARTZ_PILLAR);
-                put(w,x+4,y+h,z,Material.QUARTZ_PILLAR);
+        // Большой многоярусный фонтан в центре парка.
+        fill(w,cx-7,y,cz-7,cx+7,y,cz+7,Material.QUARTZ_BLOCK);
+        fill(w,cx-6,y+1,cz-6,cx+6,y+1,cz+6,Material.POLISHED_DIORITE);
+        fill(w,cx-5,y+1,cz-5,cx+5,y+1,cz+5,Material.WATER);
+        fill(w,cx-3,y+2,cz-3,cx+3,y+2,cz+3,Material.SMOOTH_QUARTZ);
+        fill(w,cx-2,y+2,cz-2,cx+2,y+2,cz+2,Material.WATER);
+        fill(w,cx-1,y+3,cz-1,cx+1,y+5,cz+1,Material.WATER);
+        put(w,cx,y+6,cz,Material.SEA_LANTERN);
+
+        // Четыре тематические клумбы, деревья, кусты и скамейки.
+        int[][] gardens={{-13,-13},{13,-13},{-13,13},{13,13}};
+        for(int[] d:gardens) {
+            int gx=cx+d[0],gz=cz+d[1];
+            fill(w,gx-4,y,gz-4,gx+4,y,gz+4,Material.MOSS_BLOCK);
+            fill(w,gx-3,y+1,gz-3,gx+3,y+1,gz+3,Material.FLOWERING_AZALEA_LEAVES);
+            fill(w,gx-1,y+1,gz-1,gx+1,y+1,gz+1,Material.GRASS_BLOCK);
+            for(int[] p:new int[][]{{-2,-2},{2,-2},{-2,2},{2,2}}) {
+                put(w,gx+p[0],y+2,gz+p[1],Material.PINK_TULIP);
             }
-            fill(w,x-4,y+7,z,x+4,y+7,z,Material.SMOOTH_QUARTZ);
-            put(w,x,y+7,z,Material.SEA_LANTERN);
+            put(w,gx-5,y+1,gz,Material.LANTERN);
+            put(w,gx+5,y+1,gz,Material.LANTERN);
+        }
+        for(int[] d:new int[][]{{-19,0},{19,0},{0,-19},{0,19},{-16,-16},{16,-16},{-16,16},{16,16}}) {
+            int tx=cx+d[0],tz=cz+d[1];
+            fill(w,tx,y+1,tz,tx,y+6,tz,Material.OAK_LOG);
+            fill(w,tx-2,y+4,tz-2,tx+2,y+7,tz+2,Material.OAK_LEAVES);
+            put(w,tx-3,y+1,tz,Material.LANTERN);
+            put(w,tx+3,y+1,tz,Material.LANTERN);
+        }
+        // Декоративная беседка у парковой дорожки.
+        int gx=cx-10,gz=cz+10;
+        fill(w,gx-4,y+1,gz-4,gx+4,y+1,gz+4,Material.SPRUCE_PLANKS);
+        for(int[] p:new int[][]{{-4,-4},{4,-4},{-4,4},{4,4}})
+            fill(w,gx+p[0],y+2,gz+p[1],gx+p[0],y+5,gz+p[1],Material.SPRUCE_LOG);
+        fill(w,gx-5,y+6,gz-5,gx+5,y+6,gz+5,Material.SPRUCE_SLAB);
+        fill(w,gx-3,y+7,gz-3,gx+3,y+7,gz+3,Material.SPRUCE_PLANKS);
+        for(int[] p:new int[][]{{-2,0},{2,0},{0,-2},{0,2}})
+            put(w,gx+p[0],y+2,gz+p[1],Material.DARK_OAK_STAIRS);
+
+        // Уличные фонари и аккуратные входные площади перед учреждениями.
+        for(int[] d:new int[][]{{-29,-16},{29,-16},{0,18}}) {
+            int lx=cx+d[0],lz=cz+d[1];
+            fill(w,lx,y+1,lz,lx,y+5,lz,Material.IRON_BARS);
+            put(w,lx,y+6,lz,Material.SEA_LANTERN);
+            put(w,lx-1,y+5,lz,Material.IRON_BARS);
+            put(w,lx+1,y+5,lz,Material.IRON_BARS);
         }
     }
 
@@ -419,6 +443,10 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         } else if(type.equals("prosecutor")) {
             fill(w,cx-5,y+height+1,cz-1,cx+5,y+height+1,cz+1,Material.GREEN_CONCRETE);
             fill(w,cx-1,y+height+2,cz-1,cx+1,y+height+5,cz+1,Material.GOLD_BLOCK);
+        } else if(type.equals("prison")) {
+            fill(w,cx-9,y+height+1,cz-1,cx+9,y+height+1,cz+1,Material.POLISHED_DEEPSLATE);
+            fill(w,cx-1,y+height+2,cz-1,cx+1,y+height+5,cz+1,Material.IRON_BLOCK);
+            for(int x=cx-7;x<=cx+7;x+=4) put(w,x,y+height+2,cz,Material.IRON_BARS);
         } else {
             fill(w,cx-7,y+height+1,cz-1,cx+7,y+height+1,cz+1,Material.GOLD_BLOCK);
             fill(w,cx-1,y+height+2,cz-1,cx+1,y+height+4,cz+1,Material.QUARTZ_PILLAR);
