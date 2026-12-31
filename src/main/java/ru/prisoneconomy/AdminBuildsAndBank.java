@@ -262,32 +262,64 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         Material stone = Material.POLISHED_DEEPSLATE;
         Material cyan = Material.CYAN_CONCRETE;
         Material blue = Material.BLUE_CONCRETE;
-        for (int x = -radius; x <= radius; x++) for (int z = -radius; z <= radius; z++) {
-            double d = Math.sqrt(x*x + z*z);
-            if (d <= radius) {
-                Material m = d > radius - 1.5 ? cyan : (Math.abs(x) <= 1 || Math.abs(z) <= 1 ? blue : stone);
-                put(w, cx+x, y, cz+z, m);
+        // Круглая арена с многоцветным центральным знаком и кольцевыми дорожками.
+        for (int x=-radius;x<=radius;x++) for (int z=-radius;z<=radius;z++) {
+            double d=Math.sqrt(x*x+z*z);
+            if(d<=radius) {
+                Material m=d>radius-1.5?cyan:(d>radius-3?Material.DEEPSLATE_TILES:stone);
+                if(d<5 && (Math.abs(x)<=1 || Math.abs(z)<=1)) m=blue;
+                if(d<2.5) m=Material.LIGHT_BLUE_CONCRETE;
+                put(w,cx+x,y,cz+z,m);
             }
         }
-        for (int yy = 1; yy <= 9; yy++) {
-            for (int i = 0; i < 360; i += 5) {
-                double a = Math.toRadians(i);
-                int x = cx + (int)Math.round(Math.cos(a) * radius);
-                int z = cz + (int)Math.round(Math.sin(a) * radius);
-                put(w, x, y+yy, z, yy % 3 == 0 ? Material.CYAN_STAINED_GLASS : Material.DEEPSLATE_BRICKS);
+        // Высокая круговая стена, пилоны и зубчатый парапет.
+        for(int yy=1;yy<=9;yy++) for(int a=0;a<360;a+=3) {
+            double angle=Math.toRadians(a);
+            int x=cx+(int)Math.round(Math.cos(angle)*(radius-2));
+            int z=cz+(int)Math.round(Math.sin(angle)*(radius-2));
+            put(w,x,y+yy,z,yy==1||yy==9?Material.POLISHED_DEEPSLATE:
+                (yy%3==0?Material.CYAN_STAINED_GLASS:Material.DEEPSLATE_BRICKS));
+        }
+        for(int a=0;a<360;a+=15) {
+            double angle=Math.toRadians(a);
+            int x=cx+(int)Math.round(Math.cos(angle)*(radius-2));
+            int z=cz+(int)Math.round(Math.sin(angle)*(radius-2));
+            fill(w,x-1,y+9,z-1,x+1,y+10,z+1,Material.POLISHED_BLACKSTONE_BRICKS);
+            put(w,x,y+11,z,Material.SOUL_LANTERN);
+        }
+        // Трибуны по четырём сторонам, ступени и фонари.
+        for(int side=-1;side<=1;side+=2) {
+            for(int row=0;row<3;row++) {
+                int offset=radius-6+row*2;
+                for(int t=-6;t<=6;t++) {
+                    int x= side<0?cx+t:cx+t;
+                    int z=cz+side*offset;
+                    put(w,x,y+1+row,z,Material.POLISHED_BLACKSTONE_STAIRS);
+                }
             }
         }
-        for (int i = 0; i < 8; i++) {
-            double a = Math.toRadians(i * 45);
-            int x = cx + (int)Math.round(Math.cos(a) * (radius-1));
-            int z = cz + (int)Math.round(Math.sin(a) * (radius-1));
-            fill(w, x-1, y+1, z-1, x+1, y+8, z+1, Material.POLISHED_BLACKSTONE_BRICKS);
-            put(w, x, y+9, z, Material.SOUL_LANTERN);
+        for(int side=-1;side<=1;side+=2) for(int t=-6;t<=6;t++) {
+            put(w,cx+side*(radius-5),y+2,cz+t,Material.CYAN_STAINED_GLASS);
+            put(w,cx+side*(radius-5),y+3,cz+t,Material.CYAN_STAINED_GLASS);
         }
-        fill(w, cx-4, y+1, cz-radius-2, cx+4, y+7, cz-radius-2, Material.BLACKSTONE);
-        for (int x=cx-3; x<=cx+3; x++) put(w,x,y+4,cz-radius-2,Material.CYAN_CONCRETE);
-        buildWalkway(w,cx,cz,y,cz-radius-7);
-        decorateLights(w,cx-radius,cx+radius,cz-radius,cz+radius,y+2);
+        // Главный вход, лестница и высокая табличка PVP.
+        fill(w,cx-4,y+1,cz-radius-3,cx+4,y+6,cz-radius-3,Material.BLACKSTONE);
+        fill(w,cx-3,y+3,cz-radius-4,cx+3,y+5,cz-radius-4,Material.CYAN_CONCRETE);
+        fill(w,cx-2,y+1,cz-radius-2,cx+2,y+2,cz-radius+1,Material.POLISHED_DEEPSLATE);
+        for(int x=cx-3;x<=cx+3;x+=2) put(w,x,y+7,cz-radius-3,Material.SOUL_LANTERN);
+        // Световые колонны на четырёх сторонах.
+        for(int[] d:new int[][]{{0,-1},{0,1},{-1,0},{1,0}}) {
+            int x=cx+d[0]*(radius-3),z=cz+d[1]*(radius-3);
+            fill(w,x-1,y+1,z-1,x+1,y+7,z+1,Material.POLISHED_BLACKSTONE_BRICKS);
+            put(w,x,y+8,z,Material.SOUL_LANTERN);
+        }
+        // Бирюзовая окантовка арены.
+        for(int a=0;a<360;a+=4) {
+            double angle=Math.toRadians(a);
+            int x=cx+(int)Math.round(Math.cos(angle)*(radius-1));
+            int z=cz+(int)Math.round(Math.sin(angle)*(radius-1));
+            put(w,x,y+1,z,Material.SEA_LANTERN);
+        }
     }
 
     private void buildBankSign(World w, int cx, int y, int z) {
@@ -427,8 +459,10 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
             int wallX=cx+side*3;
             for(int z=z1+3;z<=z2-4;z+=5) {
                 int cellZ=z;
-                fill(w,cx+side*5,y+1,cellZ,cx+side*10,y+4,cellZ,Material.IRON_BARS);
-                fill(w,cx+side*5,y+1,cellZ+1,cx+side*10,y+4,cellZ+1,Material.IRON_BARS);
+                int cellX1=Math.min(cx+side*5,cx+side*10);
+                int cellX2=Math.max(cx+side*5,cx+side*10);
+                fill(w,cellX1,y+1,cellZ,cellX2,y+4,cellZ,Material.IRON_BARS);
+                fill(w,cellX1,y+1,cellZ+1,cellX2,y+4,cellZ+1,Material.IRON_BARS);
                 int innerX=cx+side*7;
                 put(w,innerX,y+1,cellZ+3,Material.RED_BED);
                 put(w,innerX,y+1,cellZ+4,Material.BARREL);
