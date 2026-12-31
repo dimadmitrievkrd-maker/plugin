@@ -182,47 +182,78 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         int cx = anchor.getBlockX(), cz = anchor.getBlockZ(), y = anchor.getBlockY();
         int hx = p.width() / 2, hz = p.depth() / 2;
         int x1 = cx - hx, x2 = x1 + p.width() - 1, z1 = cz - hz, z2 = z1 + p.depth() - 1;
-        Material dark = Material.POLISHED_DEEPSLATE;
-        Material trim = Material.DEEPSLATE_BRICKS;
-        Material floor = Material.POLISHED_DEEPSLATE;
-        Material glass = Material.CYAN_STAINED_GLASS_PANE;
         if (p.id().equals("pvp")) { buildArena(w, cx, cz, y, hx, hz); return; }
+
+        Material wall = Material.DEEPSLATE_BRICKS;
+        Material trim = Material.POLISHED_DEEPSLATE;
+        Material floor = p.id().equals("food") ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE;
+        Material roof = p.id().equals("court") || p.id().equals("bank") ? Material.POLISHED_BLACKSTONE_BRICKS : Material.DEEPSLATE_TILES;
+
+        // Полностью формируем объём здания: ровный пол, стены, угловые колонны и сплошную крышу.
         fill(w, x1, y, z1, x2, y, z2, floor);
-        fill(w, x1, y + 1, z1, x2, y + p.height() - 1, z2, Material.AIR);
-        for (int x = x1; x <= x2; x++) for (int z = z1; z <= z2; z++) {
-            if (x == x1 || x == x2 || z == z1 || z == z2) {
-                put(w, x, y + 1, z, dark);
-                put(w, x, y + 2, z, trim);
-                put(w, x, y + p.height() - 1, z, trim);
+        fill(w, x1, y + 1, z1, x2, y + p.height() - 2, z2, Material.AIR);
+        for (int yy = y + 1; yy <= y + p.height() - 2; yy++) {
+            for (int x = x1; x <= x2; x++) {
+                put(w, x, yy, z1, wall); put(w, x, yy, z2, wall);
+            }
+            for (int z = z1; z <= z2; z++) {
+                put(w, x1, yy, z, wall); put(w, x2, yy, z, wall);
             }
         }
-        for (int yy = y + 1; yy < y + p.height(); yy += 4) {
-            for (int x : new int[]{x1 + 1, x2 - 1}) for (int z : new int[]{z1 + 1, z2 - 1})
-                put(w, x, yy, z, Material.POLISHED_BLACKSTONE_BRICKS);
+        // Толстые опорные пилоны по углам и вдоль фасада.
+        for (int[] corner : new int[][]{{x1,z1},{x1,z2},{x2,z1},{x2,z2}}) {
+            fill(w, corner[0], y + 1, corner[1], corner[0], y + p.height() - 2, corner[1], trim);
         }
-        for (int x = x1 + 3; x < x2 - 2; x += 4) {
-            for (int yy = y + 3; yy < y + p.height() - 2; yy++)
-                put(w, x, yy, z1, glass);
+        for (int x = x1 + 4; x < x2 - 2; x += 6) {
+            fill(w, x, y + 1, z1, x, y + p.height() - 2, z1, trim);
+            fill(w, x, y + 1, z2, x, y + p.height() - 2, z2, trim);
         }
-        for (int x = x1; x <= x2; x++) {
-            put(w, x, y + p.height() - 1, z1, trim);
-            put(w, x, y + p.height() - 1, z2, trim);
+        for (int z = z1 + 4; z < z2 - 2; z += 6) {
+            fill(w, x1, y + 1, z, x1, y + p.height() - 2, z, trim);
+            fill(w, x2, y + 1, z, x2, y + p.height() - 2, z, trim);
         }
-        for (int z = z1; z <= z2; z++) {
-            put(w, x1, y + p.height() - 1, z, trim);
-            put(w, x2, y + p.height() - 1, z, trim);
+        // Панорамные окна с перемычками, не оставляем фасад голой коробкой.
+        for (int x = x1 + 2; x <= x2 - 2; x++) {
+            if ((x - x1) % 6 == 0) continue;
+            for (int yy = y + 3; yy <= y + 5; yy++) {
+                put(w, x, yy, z1, Material.GLASS_PANE);
+                if (p.id().equals("food") || p.id().equals("bank")) put(w, x, yy, z2, Material.GLASS_PANE);
+            }
         }
-        int doorX = cx;
-        for (int yy = y + 1; yy <= y + 2; yy++) {
-            put(w, doorX, yy, z1, Material.AIR);
-            put(w, doorX - 1, yy, z1, Material.AIR);
+        for (int z = z1 + 2; z <= z2 - 2; z++) {
+            if ((z - z1) % 6 == 0) continue;
+            for (int yy = y + 3; yy <= y + 5; yy++) {
+                put(w, x1, yy, z, Material.GLASS_PANE);
+                put(w, x2, yy, z, Material.GLASS_PANE);
+            }
         }
-        fill(w, cx - 2, y + p.height(), cz - 2, cx + 2, y + p.height(), cz + 2, dark);
-        if (p.id().equals("bank")) buildBankSign(w, cx, y, z1);
-        if (p.id().equals("food")) { buildFoodSign(w, cx, y, z1); buildFoodRestaurant(w, cx, cz, y, x1, x2, z1, z2); }
-        if (p.id().equals("prison")) buildPrison(w, cx, cz, y, x1, x2, z1, z2);
-        if (p.id().equals("court")) buildCourt(w, cx, cz, y, x1, x2, z1, z2);
-        decorateLights(w, x1, x2, z1, z2, y + 4);
+        // Центральный вход и широкая наружная ступень.
+        for (int yy = y + 1; yy <= y + 3; yy++) {
+            put(w, cx - 1, yy, z1, Material.AIR);
+            put(w, cx, yy, z1, Material.AIR);
+        }
+        fill(w, cx - 3, y, z1 - 3, cx + 3, y, z1, Material.SMOOTH_STONE);
+        fill(w, cx - 3, y + 1, z1 - 1, cx - 3, y + 1, z1 - 1, Material.LANTERN);
+        fill(w, cx + 3, y + 1, z1 - 1, cx + 3, y + 1, z1 - 1, Material.LANTERN);
+
+        // Сплошная крыша с карнизом, бортиком и световыми вставками.
+        fill(w, x1 - 1, y + p.height() - 1, z1 - 1, x2 + 1, y + p.height() - 1, z2 + 1, roof);
+        fill(w, x1 - 1, y + p.height(), z1 - 1, x2 + 1, y + p.height(), z2 + 1, trim);
+        for (int x = x1 + 2; x <= x2 - 2; x += 5) {
+            put(w, x, y + p.height() - 1, cz, Material.SEA_LANTERN);
+        }
+        // Внутренний потолок и светильники.
+        for (int x = x1 + 3; x <= x2 - 3; x += 5)
+            for (int z = z1 + 3; z <= z2 - 3; z += 5)
+                put(w, x, y + p.height() - 2, z, Material.SEA_LANTERN);
+
+        switch (p.id()) {
+            case "bank" -> { buildBankSign(w, cx, y, z1); buildBankInterior(w,cx,cz,y,x1,x2,z1,z2); }
+            case "food" -> { buildFoodSign(w, cx, y, z1); buildFoodRestaurant(w, cx, cz, y, x1, x2, z1, z2); }
+            case "prison" -> buildPrison(w,cx,cz,y,x1,x2,z1,z2);
+            case "court" -> buildCourt(w,cx,cz,y,x1,x2,z1,z2);
+        }
+        decorateLights(w, x1, x2, z1, z2, y + 6);
         buildWalkway(w, cx, cz, y, z1 - 5);
     }
 
@@ -260,9 +291,42 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     }
 
     private void buildBankSign(World w, int cx, int y, int z) {
-        fill(w,cx-7,y+6,z-1,cx+7,y+8,z-1,Material.BLUE_CONCRETE);
-        for(int x=cx-6;x<=cx+6;x+=2) put(w,x,y+7,z-1,Material.LIGHT_BLUE_CONCRETE);
+        fill(w,cx-8,y+6,z-1,cx+8,y+8,z-1,Material.BLUE_CONCRETE);
+        fill(w,cx-7,y+5,z-2,cx+7,y+5,z-2,Material.POLISHED_DEEPSLATE);
+        for(int x=cx-6;x<=cx+6;x+=2) put(w,x,y+7,z-2,Material.LIGHT_BLUE_CONCRETE);
         fill(w,cx-1,y+6,z-2,cx+1,y+8,z-2,Material.DIAMOND_BLOCK);
+    }
+
+    private void buildBankInterior(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
+        // Клиентский зал, стойки, зона ожидания и защищённое хранилище.
+        fill(w,cx-8,y+1,z1+5,cx+8,y+2,z1+5,Material.SMOOTH_QUARTZ);
+        fill(w,cx-8,y+3,z1+5,cx+8,y+3,z1+5,Material.BLUE_CARPET);
+        for(int x=cx-6;x<=cx+6;x+=6) {
+            fill(w,x-1,y+1,z1+7,x+1,y+2,z1+7,Material.DARK_OAK_PLANKS);
+            put(w,x,y+3,z1+7,Material.LANTERN);
+        }
+        for(int x=cx-7;x<=cx+7;x+=7) {
+            put(w,x,y+1,cz-1,Material.DARK_OAK_STAIRS);
+            put(w,x,y+1,cz+1,Material.DARK_OAK_STAIRS);
+            put(w,x,y+2,cz,Material.DARK_OAK_SLAB);
+        }
+        // Кассовые окна и рабочие места.
+        for(int x=cx-7;x<=cx+7;x+=7) {
+            fill(w,x-2,y+1,z2-6,x+2,y+2,z2-6,Material.POLISHED_DEEPSLATE);
+            put(w,x,y+3,z2-6,Material.LIGHT_BLUE_STAINED_GLASS);
+            put(w,x,y+1,z2-5,Material.LECTERN);
+            put(w,x,y+2,z2-7,Material.LANTERN);
+        }
+        // Сейфовая комната в заднем крыле, с усиленной дверью и сундуками.
+        fill(w,cx-5,y+1,z2-4,cx+5,y+5,z2-4,Material.IRON_BLOCK);
+        fill(w,cx-4,y+1,z2-3,cx+4,y+4,z2-3,Material.AIR);
+        fill(w,cx-2,y+1,z2-4,cx+2,y+2,z2-4,Material.AIR);
+        for(int x=cx-3;x<=cx+3;x+=2) {
+            put(w,x,y+1,z2-2,Material.CHEST);
+            put(w,x,y+2,z2-2,Material.IRON_TRAPDOOR);
+        }
+        fill(w,cx-5,y+5,z2-5,cx+5,y+5,z2-2,Material.IRON_BLOCK);
+        for(int x=cx-8;x<=cx+8;x+=4) put(w,x,y+1,cz+3,Material.FLOWER_POT);
     }
 
     private void buildFoodSign(World w, int cx, int y, int z) {
@@ -357,19 +421,67 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     }
 
     private void buildPrison(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
-        for(int x=x1+3;x<x2-2;x+=4) {
-            fill(w,x,y+1,z1+2,x+2,y+4,z1+2,Material.IRON_BARS);
-            put(w,x+1,y+1,z1+1,Material.RED_BED);
+        // Центральный коридор и четыре полноценных камеры по обеим сторонам.
+        fill(w,cx-1,y+1,z1+3,cx+1,y+1,z2-3,Material.SMOOTH_STONE);
+        for(int side:new int[]{-1,1}) {
+            int wallX=cx+side*3;
+            for(int z=z1+3;z<=z2-4;z+=5) {
+                int cellZ=z;
+                fill(w,cx+side*5,y+1,cellZ,cx+side*10,y+4,cellZ,Material.IRON_BARS);
+                fill(w,cx+side*5,y+1,cellZ+1,cx+side*10,y+4,cellZ+1,Material.IRON_BARS);
+                int innerX=cx+side*7;
+                put(w,innerX,y+1,cellZ+3,Material.RED_BED);
+                put(w,innerX,y+1,cellZ+4,Material.BARREL);
+                put(w,innerX,y+2,cellZ+4,Material.IRON_TRAPDOOR);
+                put(w,cx+side*4,y+2,cellZ+2,Material.LANTERN);
+            }
+            fill(w,wallX,y+1,z1+3,wallX,y+5,z2-3,Material.DEEPSLATE_BRICKS);
+            for(int z=z1+4;z<z2-3;z+=5) put(w,wallX,y+3,z,Material.IRON_BARS);
         }
-        fill(w,cx-4,y+1,cz-2,cx+4,y+1,cz+2,Material.IRON_BLOCK);
-        fill(w,cx-2,y+2,cz-1,cx+2,y+5,cz+1,Material.IRON_BARS);
+        // Пост охраны, ресепшен и общая зона.
+        fill(w,cx-5,y+1,z1+4,cx+5,y+2,z1+4,Material.DARK_OAK_PLANKS);
+        put(w,cx,y+3,z1+4,Material.LANTERN);
+        fill(w,cx-4,y+1,cz+2,cx+4,y+1,cz+5,Material.POLISHED_DEEPSLATE);
+        for(int x=cx-3;x<=cx+3;x+=3) {
+            put(w,x,y+1,cz+4,Material.DARK_OAK_STAIRS);
+            put(w,x,y+2,cz+3,Material.DARK_OAK_SLAB);
+        }
+        // Тренировочная зона и инвентарь охраны.
+        put(w,cx-7,y+1,z2-4,Material.BARREL);
+        put(w,cx-6,y+1,z2-4,Material.BARREL);
+        put(w,cx+6,y+1,z2-4,Material.BARREL);
+        put(w,cx+7,y+1,z2-4,Material.BARREL);
+        put(w,cx+6,y+1,z2-6,Material.IRON_BLOCK);
+        put(w,cx+7,y+1,z2-6,Material.IRON_BARS);
+        put(w,cx+8,y+1,z2-6,Material.IRON_BARS);
+        for(int x=cx-8;x<=cx+8;x+=4) put(w,x,y+6,cz,Material.LANTERN);
     }
 
     private void buildCourt(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
-        fill(w,cx-6,y+1,z1+3,cx+6,y+2,z1+5,Material.DARK_OAK_PLANKS);
-        fill(w,cx-4,y+3,z1+3,cx+4,y+7,z1+3,Material.SPRUCE_PLANKS);
-        for(int x=cx-3;x<=cx+3;x+=2) put(w,x,y+4,z1+2,Material.GOLD_BLOCK);
-        fill(w,cx-2,y+1,cz-2,cx+2,y+1,cz+2,Material.RED_CARPET);
+        // Судебный зал: возвышение судьи, столы сторон и места для посетителей.
+        fill(w,cx-7,y+1,z2-6,cx+7,y+2,z2-6,Material.DARK_OAK_PLANKS);
+        fill(w,cx-6,y+3,z2-6,cx+6,y+5,z2-6,Material.SPRUCE_PLANKS);
+        for(int x=cx-4;x<=cx+4;x+=2) put(w,x,y+4,z2-7,Material.GOLD_BLOCK);
+        fill(w,cx-3,y+1,z2-4,cx+3,y+2,z2-4,Material.DARK_OAK_PLANKS);
+        fill(w,cx-3,y+1,z2-2,cx+3,y+2,z2-2,Material.DARK_OAK_PLANKS);
+        put(w,cx-1,y+3,z2-4,Material.LECTERN);
+        put(w,cx+1,y+3,z2-2,Material.LECTERN);
+        fill(w,cx-2,y+1,cz-1,cx+2,y+1,cz+2,Material.RED_CARPET);
+        // Ряды скамей для зрителей и проход по центру.
+        for(int row=0;row<3;row++) {
+            int z=z1+5+row*3;
+            for(int x=cx-9;x<=cx+9;x++) {
+                if(Math.abs(x-cx)>1) put(w,x,y+1,z,Material.DARK_OAK_STAIRS);
+            }
+        }
+        // Колонны, весы правосудия и боковые галереи.
+        for(int x:new int[]{cx-8,cx+8}) {
+            fill(w,x,y+1,z1+3,x,y+7,z1+3,Material.QUARTZ_PILLAR);
+            put(w,x,y+8,z1+3,Material.SEA_LANTERN);
+        }
+        fill(w,cx-2,y+6,z2-2,cx+2,y+6,z2-2,Material.GOLD_BLOCK);
+        put(w,cx,y+7,z2-2,Material.GOLD_BLOCK);
+        for(int x=cx-9;x<=cx+9;x+=3) put(w,x,y+6,cz,Material.LANTERN);
     }
 
     private void decorateLights(World w,int x1,int x2,int z1,int z2,int y) {
