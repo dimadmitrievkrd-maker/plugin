@@ -34,7 +34,8 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         "food", new Blueprint("food", "ВКУСНО — И ТОЧКА", 27, 21, 11, Material.ORANGE_CONCRETE, Particle.FLAME),
         "prison", new Blueprint("prison", "ТЮРЬМА", 27, 19, 13, Material.IRON_BARS, Particle.ASH),
         "court", new Blueprint("court", "СУД", 25, 17, 12, Material.GOLD_BLOCK, Particle.END_ROD),
-        "prosecutor", new Blueprint("prosecutor", "ПРОКУРАТУРА", 31, 19, 12, Material.QUARTZ_BLOCK, Particle.HAPPY_VILLAGER)
+        "prosecutor", new Blueprint("prosecutor", "ПРОКУРАТУРА", 31, 19, 12, Material.QUARTZ_BLOCK, Particle.HAPPY_VILLAGER),
+        "city", new Blueprint("city", "ЦЕНТР DIAMOND SMP", 95, 95, 20, Material.BEACON, Particle.END_ROD)
     );
 
     public AdminBuildsAndBank(JavaPlugin plugin) {
@@ -43,7 +44,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         this.accountsFile = new File(plugin.getDataFolder(), "accounts.yml");
         this.accounts = YamlConfiguration.loadConfiguration(accountsFile);
         Bukkit.getPluginManager().registerEvents(this, plugin);
-        for (String command : List.of("bank", "вкусный", "кусный", "prison", "court", "prokuratura", "прокуратура", "money", "pay")) {
+        for (String command : List.of("bank", "вкусный", "кусный", "prison", "court", "prokuratura", "прокуратура", "city", "money", "pay")) {
             PluginCommand c = plugin.getCommand(command);
             if (c != null) c.setExecutor(this);
         }
@@ -200,6 +201,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         int hx = p.width() / 2, hz = p.depth() / 2;
         int x1 = cx - hx, x2 = x1 + p.width() - 1, z1 = cz - hz, z2 = z1 + p.depth() - 1;
         if (p.id().equals("pvp")) { buildArena(w, cx, cz, y, hx, hz); return; }
+        if (p.id().equals("city")) { buildCityHub(w, cx, cz, y); return; }
 
         boolean bank = p.id().equals("bank");
         boolean prosecutor = p.id().equals("prosecutor");
@@ -275,6 +277,73 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         }
         decorateLights(w, x1, x2, z1, z2, y + 6);
         buildWalkway(w, cx, cz, y, z1 - 5);
+    }
+
+
+    private void buildCityHub(World w,int cx,int cz,int y) {
+        // Большая городская площадь: четыре общественных здания вокруг центрального фонтана.
+        // Все здания используют собственные проверенные чертежи и сохраняют их интерьеры.
+        build(PLANS.get("food"), new Location(w,cx,y,cz-30));
+        build(PLANS.get("prosecutor"), new Location(w,cx-31,y,cz));
+        build(PLANS.get("bank"), new Location(w,cx+31,y,cz));
+        build(PLANS.get("court"), new Location(w,cx,y,cz+30));
+
+        // Основная площадь и радиальные дорожки.
+        fill(w,cx-17,y,cz-17,cx+17,y,cz+17,Material.POLISHED_ANDESITE);
+        fill(w,cx-2,y,cz-44,cx+2,y,cz+44,Material.SMOOTH_STONE);
+        fill(w,cx-44,y,cz-2,cx+44,y,cz+2,Material.SMOOTH_STONE);
+        for(int i=-15;i<=15;i+=5) {
+            fill(w,cx+i,y,cz-15,cx+i,y,cz+15,Material.LIGHT_GRAY_CONCRETE);
+            fill(w,cx-15,y,cz+i,cx+15,y,cz+i,Material.LIGHT_GRAY_CONCRETE);
+        }
+
+        // Многоуровневый фонтан с водяной чашей и светящимся центром.
+        fill(w,cx-6,y+1,cz-6,cx+6,y+1,cz+6,Material.SMOOTH_STONE);
+        fill(w,cx-5,y+2,cz-5,cx+5,y+2,cz+5,Material.QUARTZ_BLOCK);
+        fill(w,cx-4,y+2,cz-4,cx+4,y+2,cz+4,Material.WATER);
+        fill(w,cx-2,y+3,cz-2,cx+2,y+3,cz+2,Material.SEA_LANTERN);
+        fill(w,cx-1,y+4,cz-1,cx+1,y+6,cz+1,Material.WATER);
+        put(w,cx,y+7,cz,Material.SEA_LANTERN);
+        for(int a=0;a<360;a+=45) {
+            double r=Math.toRadians(a);
+            int x=cx+(int)Math.round(Math.cos(r)*6), z=cz+(int)Math.round(Math.sin(r)*6);
+            put(w,x,y+2,z,Material.QUARTZ_STAIRS);
+            put(w,x,y+3,z,Material.LANTERN);
+        }
+
+        // Клумбы, деревья, лавочки и фонари по периметру площади.
+        for(int[] d:new int[][]{{-17,-17},{17,-17},{-17,17},{17,17},{-17,0},{17,0},{0,-17},{0,17}}) {
+            int x=cx+d[0],z=cz+d[1];
+            fill(w,x-2,y+1,z-2,x+2,y+1,z+2,Material.MOSS_BLOCK);
+            for(int dx=-1;dx<=1;dx++) for(int dz=-1;dz<=1;dz++)
+                if(Math.abs(dx)+Math.abs(dz)>0) put(w,x+dx,y+2,z+dz,Material.AZALEA_LEAVES);
+            fill(w,x,y+2,z,x,y+5,z,Material.OAK_LOG);
+            fill(w,x-2,y+5,z-2,x+2,y+7,z+2,Material.OAK_LEAVES);
+            put(w,x+3,y+1,z,Material.LANTERN);
+            put(w,x-3,y+1,z,Material.LANTERN);
+        }
+        for(int[] d:new int[][]{{-10,-10},{10,-10},{-10,10},{10,10}}) {
+            int x=cx+d[0],z=cz+d[1];
+            put(w,x-1,y+1,z,Material.DARK_OAK_STAIRS);
+            put(w,x,y+1,z,Material.DARK_OAK_STAIRS);
+            put(w,x+1,y+1,z,Material.DARK_OAK_STAIRS);
+            put(w,x,y+2,z+1,Material.DARK_OAK_SLAB);
+        }
+        // Световые столбы вдоль главных подходов.
+        for(int[] d:new int[][]{{-8,-42},{8,-42},{-8,42},{8,42},{-42,-8},{-42,8},{42,-8},{42,8}}) {
+            int x=cx+d[0],z=cz+d[1];
+            fill(w,x,y+1,z,x,y+4,z,Material.POLISHED_DEEPSLATE);
+            put(w,x,y+5,z,Material.LANTERN);
+        }
+        // Низкие декоративные борта и зелёные полосы, чтобы площадь не выглядела пустым квадратом.
+        for(int z=cz-42;z<=cz+42;z+=3) {
+            put(w,cx-43,y+1,z,Material.LEAF_LITTER);
+            put(w,cx+43,y+1,z,Material.LEAF_LITTER);
+        }
+        for(int x=cx-42;x<=cx+42;x+=3) {
+            put(w,x,y+1,cz-43,Material.LEAF_LITTER);
+            put(w,x,y+1,cz+43,Material.LEAF_LITTER);
+        }
     }
 
     private void buildArena(World w, int cx, int cz, int y, int hx, int hz) {
@@ -674,10 +743,10 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         String cmd=command.getName().toLowerCase(Locale.ROOT);
-        if (cmd.equals("bank") || cmd.equals("вкусный") || cmd.equals("кусный") || cmd.equals("prison") || cmd.equals("court") || cmd.equals("prokuratura") || cmd.equals("прокуратура")) {
+        if (cmd.equals("bank") || cmd.equals("вкусный") || cmd.equals("кусный") || cmd.equals("prison") || cmd.equals("court") || cmd.equals("prokuratura") || cmd.equals("прокуратура") || cmd.equals("city")) {
             if (!admin(sender)) { msg(sender,"Эта команда доступна только администраторам."); return true; }
             if (!(sender instanceof Player player)) { msg(sender,"Команду нужно выполнить в игре."); return true; }
-            String id=switch(cmd) { case "bank" -> "bank"; case "вкусный","кусный" -> "food"; case "prison" -> "prison"; case "prokuratura","прокуратура" -> "prosecutor"; default -> "court"; };
+            String id=switch(cmd) { case "bank" -> "bank"; case "вкусный","кусный" -> "food"; case "prison" -> "prison"; case "prokuratura","прокуратура" -> "prosecutor"; case "city" -> "city"; default -> "court"; };
             giveBlueprint(player,id);
             return true;
         }
