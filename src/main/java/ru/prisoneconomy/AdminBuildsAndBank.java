@@ -184,10 +184,11 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         int x1 = cx - hx, x2 = x1 + p.width() - 1, z1 = cz - hz, z2 = z1 + p.depth() - 1;
         if (p.id().equals("pvp")) { buildArena(w, cx, cz, y, hx, hz); return; }
 
-        Material wall = Material.DEEPSLATE_BRICKS;
-        Material trim = Material.POLISHED_DEEPSLATE;
-        Material floor = p.id().equals("food") ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE;
-        Material roof = p.id().equals("court") || p.id().equals("bank") ? Material.POLISHED_BLACKSTONE_BRICKS : Material.DEEPSLATE_TILES;
+        boolean bank = p.id().equals("bank");
+        Material wall = bank ? Material.LIGHT_GRAY_CONCRETE : Material.DEEPSLATE_BRICKS;
+        Material trim = bank ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE;
+        Material floor = bank ? Material.POLISHED_ANDESITE : (p.id().equals("food") ? Material.SMOOTH_QUARTZ : Material.POLISHED_DEEPSLATE);
+        Material roof = bank ? Material.SMOOTH_STONE : (p.id().equals("court") ? Material.POLISHED_ANDESITE : Material.DEEPSLATE_TILES);
 
         // Полностью формируем объём здания: ровный пол, стены, угловые колонны и сплошную крышу.
         fill(w, x1, y, z1, x2, y, z2, floor);
@@ -323,33 +324,39 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     }
 
     private void buildBankSign(World w, int cx, int y, int z) {
-        fill(w,cx-8,y+6,z-1,cx+8,y+8,z-1,Material.BLUE_CONCRETE);
-        fill(w,cx-7,y+5,z-2,cx+7,y+5,z-2,Material.POLISHED_DEEPSLATE);
-        for(int x=cx-6;x<=cx+6;x+=2) put(w,x,y+7,z-2,Material.LIGHT_BLUE_CONCRETE);
-        fill(w,cx-1,y+6,z-2,cx+1,y+8,z-2,Material.DIAMOND_BLOCK);
+        // Чистый сине-белый фасад банка без надписей и чёрной облицовки.
+        fill(w,cx-9,y+6,z-1,cx+9,y+8,z-1,Material.BLUE_CONCRETE);
+        fill(w,cx-8,y+5,z-2,cx+8,y+5,z-2,Material.SMOOTH_QUARTZ);
+        fill(w,cx-2,y+6,z-2,cx+2,y+8,z-2,Material.LIGHT_BLUE_STAINED_GLASS);
+        fill(w,cx-1,y+7,z-3,cx+1,y+7,z-3,Material.DIAMOND_BLOCK);
+        for(int x=cx-9;x<=cx+9;x++) {
+            put(w,x,y+9,z-1,Material.SMOOTH_QUARTZ);
+            put(w,x,y+5,z-1,Material.LIGHT_BLUE_CONCRETE);
+        }
     }
 
     private void buildBankInterior(World w,int cx,int cz,int y,int x1,int x2,int z1,int z2) {
-        // Клиентский зал, стойки, зона ожидания и защищённое хранилище.
+        // Светлый современный банковский холл с панорамными соединёнными окнами.
         fill(w,cx-8,y+1,z1+5,cx+8,y+2,z1+5,Material.SMOOTH_QUARTZ);
         fill(w,cx-8,y+3,z1+5,cx+8,y+3,z1+5,Material.BLUE_CARPET);
         for(int x=cx-6;x<=cx+6;x+=6) {
-            fill(w,x-1,y+1,z1+7,x+1,y+2,z1+7,Material.DARK_OAK_PLANKS);
-            put(w,x,y+3,z1+7,Material.LANTERN);
+            fill(w,x-1,y+1,z1+7,x+1,y+2,z1+7,Material.QUARTZ_BLOCK);
+            put(w,x,y+3,z1+7,Material.SEA_LANTERN);
         }
+        // Места ожидания с белыми сиденьями и синими акцентами.
         for(int x=cx-7;x<=cx+7;x+=7) {
-            put(w,x,y+1,cz-1,Material.DARK_OAK_STAIRS);
-            put(w,x,y+1,cz+1,Material.DARK_OAK_STAIRS);
-            put(w,x,y+2,cz,Material.DARK_OAK_SLAB);
+            put(w,x,y+1,cz-1,Material.QUARTZ_STAIRS);
+            put(w,x,y+1,cz+1,Material.QUARTZ_STAIRS);
+            put(w,x,y+2,cz,Material.LIGHT_BLUE_CARPET);
         }
-        // Кассовые окна и рабочие места.
+        // Три стойки обслуживания, общие стеклянные панели между опорами.
         for(int x=cx-7;x<=cx+7;x+=7) {
-            fill(w,x-2,y+1,z2-6,x+2,y+2,z2-6,Material.POLISHED_DEEPSLATE);
-            put(w,x,y+3,z2-6,Material.LIGHT_BLUE_STAINED_GLASS);
+            fill(w,x-2,y+1,z2-6,x+2,y+2,z2-6,Material.SMOOTH_QUARTZ);
+            for(int gx=x-2;gx<=x+2;gx++) put(w,gx,y+3,z2-6,Material.GLASS_PANE);
             put(w,x,y+1,z2-5,Material.LECTERN);
-            put(w,x,y+2,z2-7,Material.LANTERN);
+            put(w,x,y+2,z2-7,Material.SEA_LANTERN);
         }
-        // Сейфовая комната в заднем крыле, с усиленной дверью и сундуками.
+        // Светлая защищённая депозитная зона с металлическими дверями.
         fill(w,cx-5,y+1,z2-4,cx+5,y+5,z2-4,Material.IRON_BLOCK);
         fill(w,cx-4,y+1,z2-3,cx+4,y+4,z2-3,Material.AIR);
         fill(w,cx-2,y+1,z2-4,cx+2,y+2,z2-4,Material.AIR);
@@ -359,6 +366,11 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         }
         fill(w,cx-5,y+5,z2-5,cx+5,y+5,z2-2,Material.IRON_BLOCK);
         for(int x=cx-8;x<=cx+8;x+=4) put(w,x,y+1,cz+3,Material.FLOWER_POT);
+        // Вертикальные белые пилоны и дополнительные световые полосы.
+        for(int x=cx-9;x<=cx+9;x+=6) {
+            fill(w,x,y+1,z1+2,x,y+5,z1+2,Material.QUARTZ_PILLAR);
+            put(w,x,y+6,z1+2,Material.SEA_LANTERN);
+        }
     }
 
     private void buildFoodSign(World w, int cx, int y, int z) {
