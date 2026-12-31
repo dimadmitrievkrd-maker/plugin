@@ -191,6 +191,21 @@ commands:
   plus:
     description: Admin bonus commands
     usage: "/plus set home <player> <amount>"
+  bank:
+    description: Give an admin bank-building blueprint
+  вкусный:
+    description: Give an admin restaurant-building blueprint
+    aliases: [кусный]
+  prison:
+    description: Give an admin prison-building blueprint
+  court:
+    description: Give an admin courthouse-building blueprint
+  money:
+    description: Deposit, withdraw or view diamond bank balance
+  pay:
+    description: Transfer bank diamonds to another player
+    usage: "/pay <player> <diamonds>"
+
 permissions:
   prisoneconomy.admin:
     default: op
