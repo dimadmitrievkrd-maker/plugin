@@ -14,8 +14,10 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
-import java.io.File;
-import java.io.IOException;
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.zip.GZIPInputStream;
 import java.util.*;
 
 public final class AdminBuildsAndBank implements Listener, CommandExecutor {
@@ -35,7 +37,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         "prison", new Blueprint("prison", "ТЮРЬМА", 27, 19, 13, Material.IRON_BARS, Particle.ASH),
         "court", new Blueprint("court", "СУД", 25, 17, 12, Material.GOLD_BLOCK, Particle.END_ROD),
         "prosecutor", new Blueprint("prosecutor", "ПРОКУРАТУРА", 31, 19, 12, Material.QUARTZ_BLOCK, Particle.HAPPY_VILLAGER),
-        "city", new Blueprint("city", "ЦЕНТР DIAMOND SMP", 95, 95, 20, Material.BEACON, Particle.END_ROD)
+        "city", new Blueprint("city", "ЦЕНТР DIAMOND SMP", 192, 192, 32, Material.BEACON, Particle.END_ROD)
     );
 
     public AdminBuildsAndBank(JavaPlugin plugin) {
@@ -176,6 +178,12 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         if (anchor.getY() + plan.height() >= anchor.getWorld().getMaxHeight()) {
             msg(player, "Здесь недостаточно места по высоте."); return;
         }
+        if (id.equals("city")) {
+            item.setAmount(item.getAmount() - 1);
+            player.getInventory().setItemInMainHand(item.getAmount() <= 0 ? null : item);
+            buildLitematicCity(player, anchor);
+            return;
+        }
         build(plan, anchor);
         item.setAmount(item.getAmount() - 1);
         player.getInventory().setItemInMainHand(item.getAmount() <= 0 ? null : item);
@@ -279,6 +287,107 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
         buildWalkway(w, cx, cz, y, z1 - 5);
     }
 
+
+
+    // Загружает исходный Litematica-файл и размещает все 192×32×192 блока партиями.
+    private void buildLitematicCity(Player player, Location anchor) {
+        try (InputStream raw = plugin.getResource("city.litematic.b64")) {
+            if (raw == null) throw new IOException("Ресурс city.litematic.b64 отсутствует");
+            String encoded = new String(raw.readAllBytes(), java.nio.charset.StandardCharsets.US_ASCII).replaceAll("\\s+", "");
+            byte[] compressed = Base64.getDecoder().decode(encoded);
+            Map<String,Object> root;
+            try (DataInputStream in = new DataInputStream(new GZIPInputStream(new ByteArrayInputStream(compressed)))) {
+                int rootType = in.readUnsignedByte();
+                if (rootType != 10) throw new IOException("Корневой тег NBT не является compound");
+                in.readUTF();
+                root = (Map<String,Object>) readNbtPayload(in, 10);
+            }
+            Map<String,Object> regions = (Map<String,Object>) root.get("Regions");
+            Map<String,Object> region = (Map<String,Object>) regions.get("City");
+            Map<String,Object> size = (Map<String,Object>) region.get("Size");
+            int sx = ((Number)size.get("x")).intValue();
+            int sy = ((Number)size.get("y")).intValue();
+            int sz = ((Number)size.get("z")).intValue();
+            List<Map<String,Object>> palette = (List<Map<String,Object>>) region.get("BlockStatePalette");
+            byte[] packed = (byte[]) region.get("BlockStates");
+            if (sx != 192 || sy != 32 || sz != 192) throw new IOException("Неожиданный размер схемы: "+sx+"×"+sz+"×"+sy);
+            if (packed.length % 8 != 0) throw new IOException("Повреждён массив BlockStates");
+            long[] words = new long[packed.length / 8];
+            ByteBuffer bb = ByteBuffer.wrap(packed).order(ByteOrder.BIG_ENDIAN);
+            for (int i=0;i<words.length;i++) words[i]=bb.getLong();
+            int bits = Math.max(2, 32 - Integer.numberOfLeadingZeros(palette.size()-1));
+            long mask = (1L << bits) - 1L;
+            org.bukkit.block.data.BlockData[] states = new org.bukkit.block.data.BlockData[palette.size()];
+            for (int i=0;i<palette.size();i++) {
+                String name = (String)palette.get(i).get("Name");
+                states[i] = Bukkit.createBlockData(name);
+            }
+            int total = sx*sy*sz;
+            int minX = anchor.getBlockX() - sx/2;
+            int minZ = anchor.getBlockZ() - sz/2;
+            int baseY = anchor.getBlockY();
+            World world = anchor.getWorld();
+            msg(player, "Схема загружена. Начинаю размещение 192×192×32 ("+total+" блоков)...");
+            final int[] cursor = {0};
+            Bukkit.getScheduler().runTaskTimer(plugin, task -> {
+                int end = Math.min(total, cursor[0] + 12000);
+                for (int index=cursor[0]; index<end; index++) {
+                    long bitIndex = (long)index * bits;
+                    int wordIndex = (int)(bitIndex >>> 6);
+                    int offset = (int)(bitIndex & 63);
+                    long value = words[wordIndex] >>> offset;
+                    if (offset + bits > 64 && wordIndex + 1 < words.length)
+                        value |= words[wordIndex+1] << (64-offset);
+                    int paletteIndex = (int)(value & mask);
+                    if (paletteIndex >= states.length) paletteIndex = 0;
+                    int x = index % sx;
+                    int z = (index / sx) % sz;
+                    int y = index / (sx*sz);
+                    world.getBlockAt(minX+x, baseY+y, minZ+z).setBlockData(states[paletteIndex], false);
+                }
+                cursor[0] = end;
+                if (end >= total) {
+                    task.cancel();
+                    msg(player, "Город по Litematica построен. Размер 192×192, высота 32 блока.");
+                }
+            }, 1L, 1L);
+        } catch (Exception ex) {
+            plugin.getLogger().severe("Не удалось построить город из Litematica: "+ex.getMessage());
+            msg(player, "Не удалось загрузить схему города: "+ex.getMessage());
+        }
+    }
+
+    private static Object readNbtPayload(DataInputStream in, int type) throws IOException {
+        return switch (type) {
+            case 1 -> in.readByte();
+            case 2 -> in.readShort();
+            case 3 -> in.readInt();
+            case 4 -> in.readLong();
+            case 5 -> in.readFloat();
+            case 6 -> in.readDouble();
+            case 7 -> { int n=in.readInt(); byte[] a=new byte[n]; in.readFully(a); yield a; }
+            case 8 -> in.readUTF();
+            case 9 -> {
+                int elementType=in.readUnsignedByte(), n=in.readInt();
+                List<Object> list=new ArrayList<>(n);
+                for(int i=0;i<n;i++) list.add(readNbtPayload(in,elementType));
+                yield list;
+            }
+            case 10 -> {
+                Map<String,Object> map=new LinkedHashMap<>();
+                while(true) {
+                    int childType=in.readUnsignedByte();
+                    if(childType==0) break;
+                    String name=in.readUTF();
+                    map.put(name,readNbtPayload(in,childType));
+                }
+                yield map;
+            }
+            case 11 -> { int n=in.readInt(); int[] a=new int[n]; for(int i=0;i<n;i++) a[i]=in.readInt(); yield a; }
+            case 12 -> { int n=in.readInt(); long[] a=new long[n]; for(int i=0;i<n;i++) a[i]=in.readLong(); yield a; }
+            default -> throw new IOException("Неизвестный тип NBT: "+type);
+        };
+    }
 
     private void buildCityHub(World w,int cx,int cz,int y) {
         // Представительный административный квартал: прокуратура, суд, тюрьма и центральный парк.
