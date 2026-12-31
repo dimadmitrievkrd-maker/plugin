@@ -290,6 +290,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
 
 
     // Загружает исходный Litematica-файл и размещает все 192×32×192 блока партиями.
+    @SuppressWarnings("unchecked")
     private void buildLitematicCity(Player player, Location anchor) {
         try {
             File schematic = new File(plugin.getDataFolder(), "city.litematic");
@@ -318,14 +319,10 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
             int bits = Math.max(2, 32 - Integer.numberOfLeadingZeros(palette.size()-1));
             long mask = (1L << bits) - 1L;
             org.bukkit.block.data.BlockData[] states = new org.bukkit.block.data.BlockData[palette.size()];
-            for (int i=0;i<palette.size();i++) {
-                String name = (String)palette.get(i).get("Name");
-                states[i] = Bukkit.createBlockData(name);
-            }
+            for (int i=0;i<palette.size();i++) states[i] = Bukkit.createBlockData((String)palette.get(i).get("Name"));
             int total = sx*sy*sz;
-            int minX = anchor.getBlockX() - sx/2;
-            int minZ = anchor.getBlockZ() - sz/2;
-            int baseY = anchor.getBlockY();
+            if ((long)words.length*64 < (long)total*bits) throw new IOException("Массив BlockStates короче заявленного размера");
+            int minX = anchor.getBlockX() - sx/2, minZ = anchor.getBlockZ() - sz/2, baseY = anchor.getBlockY();
             World world = anchor.getWorld();
             msg(player, "Схема загружена. Начинаю размещение 192×192×32 ("+total+" блоков)...");
             final int[] cursor = {0};
@@ -333,16 +330,12 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
                 int end = Math.min(total, cursor[0] + 12000);
                 for (int index=cursor[0]; index<end; index++) {
                     long bitIndex = (long)index * bits;
-                    int wordIndex = (int)(bitIndex >>> 6);
-                    int offset = (int)(bitIndex & 63);
+                    int wordIndex = (int)(bitIndex >>> 6), offset = (int)(bitIndex & 63);
                     long value = words[wordIndex] >>> offset;
-                    if (offset + bits > 64 && wordIndex + 1 < words.length)
-                        value |= words[wordIndex+1] << (64-offset);
+                    if (offset + bits > 64) value |= words[wordIndex+1] << (64-offset);
                     int paletteIndex = (int)(value & mask);
                     if (paletteIndex >= states.length) paletteIndex = 0;
-                    int x = index % sx;
-                    int z = (index / sx) % sz;
-                    int y = index / (sx*sz);
+                    int x = index % sx, z = (index / sx) % sz, y = index / (sx*sz);
                     world.getBlockAt(minX+x, baseY+y, minZ+z).setBlockData(states[paletteIndex], false);
                 }
                 cursor[0] = end;
@@ -350,7 +343,7 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
                     task.cancel();
                     msg(player, "Город по Litematica построен. Размер 192×192, высота 32 блока.");
                 }
-     1L, 1L);
+            }, 1L, 1L);
         } catch (Exception ex) {
             plugin.getLogger().severe("Не удалось построить город из Litematica: "+ex.getMessage());
             msg(player, "Не удалось загрузить схему города: "+ex.getMessage());
