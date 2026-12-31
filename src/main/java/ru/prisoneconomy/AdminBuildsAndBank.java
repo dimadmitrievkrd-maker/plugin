@@ -97,6 +97,22 @@ public final class AdminBuildsAndBank implements Listener, CommandExecutor {
     }
 
     @EventHandler
+    public void onProsecutorCommand(PlayerCommandPreprocessEvent event) {
+        String raw = event.getMessage().trim();
+        String[] parts = raw.split("\\s+", 2);
+        String label = parts[0].toLowerCase(Locale.ROOT);
+        if (!label.equals("/prokuratura") && !label.equals("/прокуратура")
+                && !label.equals("/diamondsmp:prokuratura") && !label.equals("/diamondsmp:прокуратура")) return;
+        event.setCancelled(true);
+        Player player = event.getPlayer();
+        if (!admin(player)) {
+            msg(player, "Эта команда доступна только администраторам.");
+            return;
+        }
+        giveBlueprint(player, "prosecutor");
+    }
+
+    @EventHandler
     public void onAdminPvpCommand(PlayerCommandPreprocessEvent event) {
         String raw = event.getMessage().trim();
         if (!raw.equalsIgnoreCase("/pvp arena")) return;
